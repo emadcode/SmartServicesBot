@@ -1096,15 +1096,6 @@ body.card-rounded_3d .p-card{border-radius:14px;}
       </footer>
     </section>
 
-    <!-- Visual Category Navigation -->
-    <div class="sec-head">
-      <div>
-        <h2><i data-lucide="layout-grid" class="ico ico-lg" style="color:var(--accent-2);"></i> <span data-i18n-ar="تصفح حسب الفئة" data-i18n-en="Browse by Category">تصفح حسب الفئة</span></h2>
-        <p data-i18n-ar="اختر القسم المناسب للوصول المباشر إلى أدوات الذكاء الاصطناعي والبرمجة والتصميم والحماية" data-i18n-en="Curated categories for AI models, coding suites, design tools, streaming, and security">اختر القسم المناسب للوصول المباشر إلى أدوات الذكاء الاصطناعي والبرمجة والتصميم والحماية</p>
-      </div>
-    </div>
-    <div class="cat-cards-grid" id="visualCatsGrid" role="group" aria-label="فئات الخدمات"></div>
-
     <!-- Full Product Catalog -->
     <div class="sec-head" id="catalogSection">
       <div>
@@ -1114,8 +1105,10 @@ body.card-rounded_3d .p-card{border-radius:14px;}
       <button class="world-button world-motion-pause" id="cardsMotionPause" type="button" aria-pressed="false" onclick="ProductWorlds.togglePause()">إيقاف الحركة</button>
     </div>
 
+    <div class="cat-cards-grid" id="visualCatsGrid" role="group" aria-label="فئات الخدمات"></div>
+
     <div class="catalog-workspace">
-      <aside class="catalog-sidebar" aria-label="تصفح الفئات">
+      <aside class="catalog-sidebar" aria-label="تصفح الفئات" hidden>
         <h3 data-i18n-ar="أقسام المتجر" data-i18n-en="Shop categories">أقسام المتجر</h3>
         <div class="cats-pills" id="categoryContainer"></div>
         <div class="catalog-side-help"><i data-lucide="headphones" class="ico"></i><span data-i18n-ar="محتاج مساعدة في اختيار الباقة؟" data-i18n-en="Need help choosing a plan?">محتاج مساعدة في اختيار الباقة؟</span><button type="button" class="btn btn-ghost" onclick="openTicketModal()" data-i18n-ar="تواصل معنا" data-i18n-en="Contact support">تواصل معنا</button></div>
@@ -1126,6 +1119,9 @@ body.card-rounded_3d .p-card{border-radius:14px;}
         <input id="srvSearchInput" role="combobox" aria-autocomplete="list" aria-controls="srvSearchSuggest" aria-expanded="false" aria-label="بحث عن خدمة" autocomplete="off" class="search-input" placeholder="ابحث عن خدمة (ChatGPT, Canva, Gemini, Cursor...)" oninput="renderServices();renderSearchSuggestions();" onfocus="renderSearchSuggestions()" onblur="hideSearchSuggestions()" onkeydown="handleSearchSuggestionKey(event)">
         <div id="srvSearchSuggest" role="listbox" aria-label="نتائج البحث المقترحة" class="search-suggest"></div>
       </div>
+      <details class="catalog-filter-disclosure">
+        <summary><span data-i18n-ar="الفلاتر والترتيب" data-i18n-en="Filters &amp; sort">الفلاتر والترتيب</span><span aria-hidden="true">⌄</span></summary>
+        <div class="catalog-filter-options">
       <select id="srvDurFilter" class="select-ctrl" onchange="renderServices()" aria-label="تصفية حسب المدة">
         <option value="all">كل المدد</option><option value="month">شهر</option><option value="2m">شهران</option><option value="3m">3 أشهر</option><option value="6m">6 أشهر</option><option value="year">سنة فأكثر</option>
       </select>
@@ -1149,6 +1145,8 @@ body.card-rounded_3d .p-card{border-radius:14px;}
         <button type="button" id="viewListBtn" class="vt-btn" onclick="setViewMode('list')" aria-label="عرض قائمة">☰</button>
       </div>
       <button class="btn btn-ghost" onclick="fetchStoreData()"><i data-lucide="refresh-cw" class="ico ico-sm"></i> <span data-i18n-ar="تحديث" data-i18n-en="Refresh">تحديث</span></button>
+        </div>
+      </details>
     </div>
 
     <p id="fxConversionNote" class="p-base-price" style="margin:0 0 12px;" role="status" hidden></p>
@@ -1168,6 +1166,8 @@ body.card-rounded_3d .p-card{border-radius:14px;}
       </div>
     </div>
 
+    <details class="store-extra-disclosure">
+      <summary><span data-i18n-ar="العروض والباقات والمشاهدة الأخيرة" data-i18n-en="Offers, bundles &amp; recent items">العروض والباقات والمشاهدة الأخيرة</span><span aria-hidden="true">⌄</span></summary>
     <!-- Promotions Banner -->
     <div class="promo-banner">
       <div>
@@ -1206,6 +1206,9 @@ body.card-rounded_3d .p-card{border-radius:14px;}
       <div class="rail-grid" id="recentlyViewedGrid"></div>
     </div>
 
+    </details>
+    <details class="store-extra-disclosure">
+      <summary><span data-i18n-ar="المساعدة وطريقة الشراء" data-i18n-en="Help &amp; ordering guide">المساعدة وطريقة الشراء</span><span aria-hidden="true">⌄</span></summary>
     <!-- How Ordering Works -->
     <div class="sec-head">
       <div><h2><i data-lucide="git-branch" class="ico ico-lg" style="color:var(--accent-2);"></i> <span data-i18n-ar="كيف يعمل المتجر؟" data-i18n-en="How It Works">كيف يعمل المتجر؟</span></h2><p data-i18n-ar="3 خطوات واضحة من اختيار الباقة حتى استلام التفعيل" data-i18n-en="3 transparent steps from selection to delivery">3 خطوات واضحة من اختيار الباقة حتى استلام التفعيل</p></div>
@@ -1227,6 +1230,9 @@ body.card-rounded_3d .p-card{border-radius:14px;}
       <div class="info-card"><div class="info-card-ic"><i data-lucide="headphones" class="ico"></i></div><h4 data-i18n-ar="دعم فني مباشر" data-i18n-en="Direct Support">دعم فني مباشر</h4><p data-i18n-ar="نظام تذاكر متكامل ومتابعة فورية مع فريق الدعم عبر الموقع وتيليجرام." data-i18n-en="Built-in support tickets and direct admin assistance via Telegram.">نظام تذاكر متكامل ومتابعة فورية مع فريق الدعم عبر الموقع وتيليجرام.</p></div>
     </div>
 
+    </details>
+    <details class="store-extra-disclosure">
+      <summary><span data-i18n-ar="أخبار التقنية والأسئلة الشائعة" data-i18n-en="Tech news &amp; FAQs">أخبار التقنية والأسئلة الشائعة</span><span aria-hidden="true">⌄</span></summary>
     <!-- Tech News -->
     <div id="newsSectionHead" class="sec-head">
       <div><h2><i data-lucide="newspaper" class="ico ico-lg" style="color:var(--accent-2);"></i> <span data-i18n-ar="تحديثات الذكاء الاصطناعي والتقنية" data-i18n-en="Latest AI &amp; Tech Updates">تحديثات الذكاء الاصطناعي والتقنية</span></h2><p data-i18n-ar="أحدث إصدارات الأدوات والخدمات الرقمية" data-i18n-en="Live updates on software tools and platforms">أحدث إصدارات الأدوات والخدمات الرقمية</p></div>
@@ -1243,6 +1249,7 @@ body.card-rounded_3d .p-card{border-radius:14px;}
       <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span data-i18n-ar="ما هي وسائل الشحن والدفع المتاحة؟" data-i18n-en="What payment methods are accepted?">ما هي وسائل الشحن والدفع المتاحة؟</span> <span>+</span></div><div class="faq-a" data-i18n-ar="نوفر رصيد المحفظة للتفعيل الفوري، بالإضافة إلى فودافون كاش وإنستاباي." data-i18n-en="Wallet Balance for instant fulfillment, alongside Vodafone Cash and InstaPay.">نوفر رصيد المحفظة للتفعيل الفوري، بالإضافة إلى فودافون كاش وإنستاباي.</div></div>
     </div>
 
+    </details>
     <section id="seoAboutSection" aria-label="About SMART SERVICE" style="margin:28px 0 8px; padding:22px 24px; border-radius:20px; background:var(--surface); border:1px solid var(--border); line-height:1.8;">
       <h2 style="margin:0 0 8px; font-size:17px; font-weight:800;" data-i18n-ar="SMART SERVICE — متجر الاشتراكات الرقمية والأدوات الذكية في مصر والوطن العربي" data-i18n-en="SMART SERVICE — Digital Subscriptions &amp; AI Tools Marketplace">SMART SERVICE — متجر الاشتراكات الرقمية والأدوات الذكية في مصر والوطن العربي</h2>
       <p style="margin:0; font-size:13px; color:var(--muted);" data-i18n-ar="يوفر متجر SMART SERVICE اشتراكات أصلية وموثقة لأشهر أدوات الذكاء الاصطناعي والبرمجة والتصميم والمشاهدة مثل ChatGPT Plus وClaude Pro وCursor Pro وGemini Pro وCanva Pro وCapCut Pro وFigma وNetflix وExpressVPN مع تسليم فوري 24/7 عبر بوت تيليجرام الرسمي والدفع بالجنيه المصري أو الدولار." data-i18n-en="SMART SERVICE provides verified digital subscriptions for leading AI, coding, design, and streaming tools including ChatGPT Plus, Claude Pro/API, Cursor Pro, Gemini Pro, Canva Pro, CapCut Pro, Figma, Netflix, and ExpressVPN with automated 24/7 Telegram delivery in EGP and USD.">يوفر متجر SMART SERVICE اشتراكات أصلية وموثقة لأشهر أدوات الذكاء الاصطناعي والبرمجة والتصميم والمشاهدة مثل ChatGPT Plus وClaude Pro وCursor Pro وGemini Pro وCanva Pro وCapCut Pro وFigma وNetflix وExpressVPN مع تسليم فوري 24/7 عبر بوت تيليجرام الرسمي والدفع بالجنيه المصري أو الدولار.</p>
@@ -2935,7 +2942,7 @@ function renderServices() {
             <button class="btn btn-ghost" onclick="event.stopPropagation(); openSrvModal(${inlineJsArg(s.id)})">${en ? 'Details' : 'التفاصيل'}</button>
           </div>
           <details class="p-more" onclick="event.stopPropagation()">
-            <summary aria-label="${en ? 'More product actions' : 'خيارات المنتج'}">${en ? 'More options' : 'خيارات أخرى'} <span aria-hidden="true">···</span></summary>
+            <summary aria-label="${en ? 'More product actions' : 'خيارات المنتج'}"><span aria-hidden="true">•••</span></summary>
           <div class="p-tools">
             <button type="button" class="wish-btn ${wished ? 'wished' : ''}" onclick="toggleWishlist(${inlineJsArg(s.id)}, event)" aria-label="${en ? 'Wishlist' : 'المفضلة'}" aria-pressed="${wished}">${wished ? (en?'♥ Saved':'♥ محفوظ') : (en?'♡ Save':'♡ المفضلة')}</button>
             <button type="button" class="cmp-btn ${isCmp ? 'active' : ''}" onclick="toggleCompare(${inlineJsArg(s.id)}, event)" aria-pressed="${isCmp}">${isCmp ? '✓ ' : ''}${en ? 'Compare' : 'قارن'}</button>

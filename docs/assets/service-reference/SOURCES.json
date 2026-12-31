@@ -1,0 +1,202 @@
+{
+  "chatgpt": {
+    "source_page": "https://apps.apple.com/us/app/chatgpt/id6448311069",
+    "source_asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/77/22/05/772205c5-63a3-8ce9-712a-2cc9bc194a79/3_iPad.jpg/360x480bb.jpg",
+    "description": "Publisher product preview (OpenAI OpCo, LLC); cropped to the illustrated interface. Plan terms may differ.",
+    "width": 288,
+    "height": 370,
+    "sha256": "481f626215130276e4eb706de7e1f4cb19a994d69e0c97857b1f0353cdcce4da"
+  },
+  "claude": {
+    "source_page": "https://apps.apple.com/us/app/claude-by-anthropic/id6473753684",
+    "source_asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/35/86/f5/3586f50e-3c3e-e88a-b300-b5037f60abd1/Useful_answers.png/360x480bb.jpg",
+    "description": "Publisher product preview (Anthropic PBC); cropped to the illustrated interface. Plan terms may differ.",
+    "width": 292,
+    "height": 340,
+    "sha256": "f9e2d6e9e305b9e8137d399179f80686021e72344848ac9881367d7ed5b86cd7"
+  },
+  "express": {
+    "source_page": "https://apps.apple.com/us/app/expressvpn-secure-fast-vpn/id886492891",
+    "source_asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/ae/6e/be/ae6ebe61-83b9-9481-f727-313de7da8932/ExpressVPN-iPad-13_3_EN.jpg/360x480bb.jpg",
+    "description": "Publisher product preview (Expressco Services, LLC); cropped to the illustrated interface. Plan terms may differ.",
+    "width": 281,
+    "height": 312,
+    "sha256": "36e8873aabf8c7c3c5357064f3d095c4ba269d58018c345019fff85bd5b70a2b"
+  },
+  "outlook": {
+    "source_page": "https://apps.apple.com/us/app/microsoft-outlook/id951937596",
+    "source_asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/e0/9e/db/e09edb80-4568-ea64-5dcb-334c95c27d8c/APP_IPAD_PRO_129-3.png/552x414bb.png",
+    "description": "Publisher product preview (Microsoft Corporation); cropped to the illustrated interface. Plan terms may differ.",
+    "width": 497,
+    "height": 319,
+    "sha256": "047bc52a9ae8ec9507419141311ec229760072a0ab986b96749259216f530a74"
+  },
+  "surfshark": {
+    "source_page": "https://apps.apple.com/us/app/surfshark-vpn-fast-private/id1391782046",
+    "source_asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/ad/2e/fb/ad2efb5a-e012-0138-9494-468a8579f296/iPad_CPP_EN_2.jpg/360x480bb.jpg",
+    "description": "Publisher product preview (SURFSHARK LTD); cropped to the illustrated interface. Plan terms may differ.",
+    "width": 306,
+    "height": 273,
+    "sha256": "49e0e4cc9f5ff9a107300816cddf1d794f0a88d6b5673ae5d65e5dc7740733ba"
+  },
+  "canva": {
+    "source_page": "https://apps.apple.com/us/app/canva-ai-video-photo-editor/id897446215",
+    "source_asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/33/3c/f8/333cf8ae-6ec5-28b0-9079-a3d121165997/1.png/360x480bb.jpg",
+    "description": "Publisher product preview (Canva Pty Ltd); cropped to the illustrated interface. Plan terms may differ.",
+    "width": 296,
+    "height": 197,
+    "sha256": "fa037cda5412628bb42c9cd5726b808192d566788f404dc7a6679c75fb14a1fb"
+  },
+  "picsart": {
+    "source_page": "https://apps.apple.com/us/app/picsart-ai-photo-editor-video/id587366035",
+    "source_asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/a2/5f/9e/a25f9ec7-101e-c50b-149e-40de7e8acba6/b89cdf66-e6ac-4e18-a02c-3b0b3607e4ec_3._AI_bg___iPad_12.9_U201d.png/576x768bb.png",
+    "description": "Publisher product preview (PicsArt, Inc.); cropped to the illustrated interface. Plan terms may differ.",
+    "width": 438,
+    "height": 520,
+    "sha256": "803d44d5d6243458f73c3dd1a187742575a83fa68e36a4ce491117d8ccdfea78"
+  },
+  "edx": {
+    "source_page": "https://apps.apple.com/us/app/edx-online-learning/id945480667",
+    "source_asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/af/c0/d5/afc0d593-8c2e-ad97-ec75-17c6155eed56/6d614139-bc7b-4320-9004-7fd9cba3f8a9_EdX_ipad_13x12.9_Panel_2_v1_2408x2732.jpg/360x480bb.jpg",
+    "description": "Publisher product preview (edX LLC); cropped to the illustrated interface. Plan terms may differ.",
+    "width": 291,
+    "height": 331,
+    "sha256": "d3ac4d6c20be967258e1bad62c158db3957b97684d60fb3118b08269ccd7c4cd"
+  },
+  "udemy": {
+    "source_page": "https://apps.apple.com/us/app/udemy-build-career-skills/id562413829",
+    "source_asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/f4/c0/a5/f4c0a5ce-17ad-8156-0520-90a3662af47c/a47a8114-79e2-4bd7-b433-2469e522b719_Screenshot_3.jpg/576x768bb.jpg",
+    "description": "Publisher product preview (Udemy Inc); cropped to the illustrated interface. Plan terms may differ.",
+    "width": 518,
+    "height": 492,
+    "sha256": "6150ae25f2dfd63e372a2faa1c02d473362bbf9920f3b83c3f883f924eff9e2c"
+  },
+  "grammarly": {
+    "source_page": "https://apps.apple.com/us/app/grammarly-ai-keyboard-voice/id1158877342",
+    "source_asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/41/d6/8c/41d68c07-97c4-9d0a-18c9-de93a5f620a6/ipad97_02.jpg/480x360bb.jpg",
+    "description": "Publisher product preview (Superhuman Platform Inc); cropped to the illustrated interface. Plan terms may differ.",
+    "width": 437,
+    "height": 285,
+    "sha256": "849787e3c56176897d8651040d037c088564cffdb3cfe3a92dc7bb975acffd22"
+  },
+  "proton": {
+    "source_page": "https://apps.apple.com/us/app/proton-vpn-fast-secure/id1437005085",
+    "source_asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/7f/6b/99/7f6b9942-4c61-6a25-b806-3531c25e9d66/VPN_AppStore_Ipad_1_3.jpg/360x480bb.jpg",
+    "description": "Publisher product preview (Proton AG); cropped to the illustrated interface. Plan terms may differ.",
+    "width": 280,
+    "height": 278,
+    "sha256": "abdad88f01a04f588733e8d510700307f854c3b8de9b8aa036dbf20542f036c0"
+  },
+  "office": {
+    "source_page": "https://apps.apple.com/us/app/microsoft-copilot/id541164041",
+    "source_asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/43/31/5b/43315b5d-9662-b4fd-ece5-7ea7e49f366e/Scr_1_2752x2064.png/360x480bb.jpg",
+    "description": "Publisher product preview (Microsoft Corporation); cropped to the illustrated interface. Plan terms may differ.",
+    "width": 313,
+    "height": 202,
+    "sha256": "38d045dcc0d2ab4c615cc465ff64267cb54fb508ab3b1a60a5b9ac3b832bde71"
+  },
+  "telegram": {
+    "source_page": "https://apps.apple.com/us/app/telegram-messenger/id686449807",
+    "source_asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/12/a5/2c/12a52cd5-b708-a5d7-6fc0-19182eed5bcd/1_APP_IPAD_PRO_129_1.jpg/360x480bb.jpg",
+    "description": "Publisher product preview (Telegram FZ-LLC); cropped to the illustrated interface. Plan terms may differ.",
+    "width": 332,
+    "height": 214,
+    "sha256": "d918cdda3afe1550cb59ead992f3a10bedfb3d4d0e2ca9be6967dcb469b8b270"
+  },
+  "spotify": {
+    "source_page": "https://apps.apple.com/us/app/spotify-music-and-podcasts/id324684580",
+    "source_asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/f0/18/47/f018472e-c860-e4c4-4788-0e6c7acd4949/IOS_-_Ipad_6th_-_S01_-_EN_-_CA_U005bEnglish__U0028Canada_U0029_U005d.png/552x414bb.png",
+    "description": "Publisher product preview (Spotify); cropped to the illustrated interface. Plan terms may differ.",
+    "width": 408,
+    "height": 298,
+    "sha256": "a3ac9f32cff885c136b3f1e9bc6b639dab2c28d0a986ac32e63f61defe7f002f"
+  },
+  "prime": {
+    "source_page": "https://apps.apple.com/us/app/amazon-prime-video/id545519333",
+    "source_asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/07/a1/36/07a13679-b6a4-62dd-45b6-a16a74ae3c14/4-iPad_12.9_2048_x_2732_May_2026.jpg/360x480bb.jpg",
+    "description": "Publisher product preview (AMZN Mobile LLC); cropped to the illustrated interface. Plan terms may differ.",
+    "width": 263,
+    "height": 327,
+    "sha256": "8d0940ac09f080b74a3ea6529aaf6efc83a92d7a87499aaf0d92a95a7b2214e7"
+  },
+  "youtube": {
+    "source_page": "https://apps.apple.com/us/app/youtube/id544007664",
+    "source_asset": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/15/55/e1/1555e1a7-82ae-4022-6be3-4b334797c4b8/3d5131a5-478f-4e05-9f17-6c44048a84bb_iOS-iPad-Pro_2ndgen_2.jpg/576x768bb.jpg",
+    "description": "Publisher product preview (Google LLC); cropped to the illustrated interface. Plan terms may differ.",
+    "width": 431,
+    "height": 520,
+    "sha256": "146aaeee13ffe7ace07633abacde2bf194cca08c9fb65f5849fcc96e023c8c0a"
+  },
+  "zoom": {
+    "source_page": "https://apps.apple.com/us/app/zoom-workplace/id546505307",
+    "source_asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/9e/ac/f4/9eacf4ef-3ce0-cd4a-6ed6-b5a97bc5fb6c/03_meetings__U005ben_U005d_ipad13.jpg/360x480bb.jpg",
+    "description": "Publisher product preview (Zoom Communications, Inc.); cropped to the illustrated interface. Plan terms may differ.",
+    "width": 306,
+    "height": 200,
+    "sha256": "d04abbfe5ee9104c42866d7a73d8e76866993e4b6c1247013cd89ed8736565c5"
+  },
+  "wispr": {
+    "source_page": "https://apps.apple.com/us/app/wispr-flow/id6497229487",
+    "source_asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/9a/aa/59/9aaa59ea-2045-0097-6ef9-2f0f957293d3/03-notetaker-home.jpg/360x480bb.jpg",
+    "description": "Publisher product preview (Wispr AI INC); cropped to the illustrated interface. Plan terms may differ.",
+    "width": 292,
+    "height": 336,
+    "sha256": "773cd1141c786c4e2c63777982e8612106226a2b861190a2be70a8ac3cbda708"
+  },
+  "grok": {
+    "source_page": "https://apps.apple.com/us/app/grok/id6670324846",
+    "source_asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/74/ab/b6/74abb623-e6d1-d7e4-a4e5-e8a093be9815/03_iPad_SS3.png/360x480bb.jpg",
+    "description": "Publisher product preview (X Corp.); cropped to the illustrated interface. Plan terms may differ.",
+    "width": 274,
+    "height": 360,
+    "sha256": "08cbefe44c260d1ab6bec45f2d68f55d0d2e1f1bb2d21d3f40e1d9f3ce62c7dc"
+  },
+  "codex": {
+    "source_page": "https://openai.com/codex/",
+    "source_asset": "https://images.ctfassets.net/kftzwdyauwt9/3VNkIvFSqReRhjyqqBUOjd/d012247d6c18ac7b317a70848576fe9b/Built.png?w=900&q=85&fm=webp",
+    "description": "Official Codex reference image; illustrates the tool, not a particular reseller API plan",
+    "width": 720,
+    "height": 405,
+    "sha256": "4eac7e8745faad282761ecdb63a21747d3547b047ff6f13fef1f04e3b17c79cf"
+  },
+  "render": {
+    "source_page": "https://render.com/docs/render-dashboard",
+    "source_asset": "https://render.com/docs-assets/369450362213601ab924a4b14b79cf6bbf01ec6c84558b9fba2e861833a69d4f/render-dashboard.png",
+    "description": "Official documentation example dashboard",
+    "width": 720,
+    "height": 413,
+    "sha256": "5570e25cf9824e6f73c7166d0cde6f174516f83ce1cda2089aa50e1de64acc6b"
+  },
+  "esim": {
+    "source_page": "https://support.apple.com/en-us/118669",
+    "source_asset": "https://cdsassets.apple.com/live/7WUAS350/images/ios/ios-26-iphone-16-pro-settings-cellular-setup.png",
+    "description": "Apple eSIM setup reference; not a carrier or plan endorsement",
+    "width": 314,
+    "height": 520,
+    "sha256": "e063dca25d63be289f9dc7230a4551419e74b2da58880a95cb5b816ce8718d3f"
+  },
+  "autodesk": {
+    "source_page": "https://static.au-uw2-stg.autodesk.com/Class_Presentation_CP500003_ClassPresentation-CP500003-Moyse-AU2021.pdf#page=14",
+    "source_asset": "https://static.au-uw2-stg.autodesk.com/Class_Presentation_CP500003_ClassPresentation-CP500003-Moyse-AU2021.pdf#page=14",
+    "description": "Autodesk University historical admin example, cropped above user rows to avoid names or email addresses",
+    "width": 348,
+    "height": 194,
+    "sha256": "c205d7308317b65ee7519299cb866a909bd4874f0f3e648bf4162f138888be69"
+  },
+  "veo": {
+    "source_page": "https://blog.google/innovation-and-ai/models-and-research/google-labs/flow-updates-february-2026/",
+    "source_asset": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/Google_Flow_Sizzle_V11_Thumbnail.width-1000.format-webp.webp",
+    "description": "Official Google Flow promotional artwork (not a screenshot of the third-party browser extension)",
+    "width": 720,
+    "height": 405,
+    "sha256": "aa2e9857ee21bbc615d4c8c1125b279e3803fb513986f8c07bcc114705662d1e"
+  },
+  "hostinger": {
+    "source_page": "https://www.hostinger.com/support/1583483-comprehensive-guide-to-hostinger-dashboard-at-hostinger/",
+    "source_asset": "https://www.hostinger.com/support/wp-content/uploads/sites/55/2026/12/2026-12-23_11-14-768x455.jpeg",
+    "description": "Official Hostinger dashboard help example with identifying data already obscured",
+    "width": 720,
+    "height": 427,
+    "sha256": "15a81a9576d3413176430110706b39141f043b1385500111416b3826437821ef"
+  }
+}

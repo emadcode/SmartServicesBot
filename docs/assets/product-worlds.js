@@ -63,17 +63,34 @@
     [/youtube/i,'youtube'],[/veo/i,'veo'],[/zoom/i,'zoom'],[/wispr/i,'wispr'],[/render/i,'render'],[/hostinger/i,'hostinger']
   ];
   function photoFor(item){return PHOTO_TYPES.find(([re])=>re.test(String(item?.name||'')))?.[1]||null}
+  const PUBLISHER_REFERENCES=new Set(["chatgpt","claude","express","outlook","surfshark","canva","picsart","edx","udemy","grammarly","proton","office","telegram","spotify","prime","youtube","zoom","wispr","grok","codex","render","esim","autodesk","veo","hostinger"]);
+  const BRAND_NAMES={"chatgpt":"ChatGPT","claude":"Claude","codex":"Codex","muse":"Muse AI","grok":"Grok","canva":"Canva","picsart":"Picsart","autodesk":"Autodesk","edx":"edX","udemy":"Udemy","grammarly":"Grammarly","express":"ExpressVPN","surfshark":"Surfshark","proton":"Proton VPN","esim":"eSIM","outlook":"Outlook","office":"Microsoft 365","windows":"Windows","telegram":"Telegram","spotify":"Spotify","prime":"Prime Video","youtube":"YouTube","veo":"Google Flow","zoom":"Zoom","wispr":"Wispr Flow","render":"Render","hostinger":"Hostinger"};
   function makeServiceArt(item,asset,en){
     const type=graphicType(item),art=node('div','service-motion-art');
     art.dataset.artType=type[1];art.style.setProperty('--service-ground',type[3]);art.setAttribute('aria-hidden','true');
     art.innerHTML='<svg viewBox="0 0 320 180" class="service-shape" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><ellipse cx="161" cy="157" rx="105" ry="12" fill="#263246" opacity=".12"/>'+ART_SHAPES[type[1]]+'</svg>';
     const key=photoFor(item);
     if(key){
+      const official=PUBLISHER_REFERENCES.has(key);
       const photo=node('img','service-photo');photo.alt='';photo.width=544;photo.height=306;photo.loading='lazy';photo.decoding='async';
-      photo.addEventListener('load',()=>art.classList.add('photo-ready'),{once:true});
-      photo.addEventListener('error',()=>{photo.remove();art.classList.remove('photo-ready')},{once:true});
-      photo.src='/assets/service-art/'+key+'.webp';art.dataset.photo=key;art.append(photo);
-      if(photo.complete&&photo.naturalWidth)art.classList.add('photo-ready');
+      let fallback=!official;
+      function ready(){
+        art.classList.add('photo-ready');
+        if(!fallback){
+          art.classList.add('reference-ready');
+          art.dataset.referenceLayout=photo.naturalWidth/photo.naturalHeight>1.15?'landscape':'portrait';
+          art.dataset.reference='publisher';
+          art.title=en?'Publisher reference image — plan details may differ':'صورة مرجعية من الناشر، قد تختلف تفاصيل الباقة';
+        }else{
+          art.classList.remove('reference-ready');art.dataset.reference='illustration';
+          art.title=en?'Illustrative artwork':'تصميم توضيحي للخدمة';
+        }
+      }
+      photo.addEventListener('load',ready);
+      photo.addEventListener('error',()=>{if(!fallback){fallback=true;photo.src='/assets/service-art/'+key+'.webp'}else{photo.remove();art.classList.remove('photo-ready','reference-ready')}});
+      photo.src=(official?'/assets/service-reference/':'/assets/service-art/')+key+'.webp';art.dataset.photo=key;art.append(photo);
+      if(photo.complete&&photo.naturalWidth)ready();
+      if(official){const brandName=node('span','service-reference-name',BRAND_NAMES[key]);art.append(brandName)}
     }
     // Prefer a matched local brand mark, otherwise preserve the real configured logo.
     const img=node('img','service-brand-mark');img.alt='';img.width=42;img.height=42;img.loading='lazy';img.decoding='async';img.src=logoFor(item,asset);img.addEventListener('error',()=>{img.src='/bot_logo.png'},{once:true});art.append(img);
@@ -180,6 +197,13 @@
   function bindGlobals(){
     if(state.bound)return;state.bound=true;
     state.mq=global.matchMedia?.('(prefers-reduced-motion: reduce)');
+    doc.addEventListener('toggle',e=>{
+      const menu=e.target;if(!(menu instanceof global.HTMLElement)||!menu.matches('.p-more[open]'))return;
+      doc.querySelectorAll('.p-more[open]').forEach(other=>{if(other!==menu)other.open=false});
+    },true);
+    doc.addEventListener('click',e=>{if(!e.target.closest?.('.p-more'))doc.querySelectorAll('.p-more[open]').forEach(menu=>menu.open=false)});
+    doc.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const menu=doc.querySelector('.p-more[open]');if(menu){menu.open=false;menu.querySelector('summary')?.focus();e.preventDefault();e.stopPropagation()}},true);
+
     state.mq?.addEventListener?.('change',()=>{if(reduced())cleanMotion();updatePause();refreshCardMotion()});
     doc.addEventListener('visibilitychange',()=>{if(doc.hidden)cleanMotion();else if(state.active)runMotion(state.root?.querySelector('.world-stage[data-world="'+state.active+'"]'));refreshCardMotion()});
   }
@@ -231,7 +255,7 @@
     const w=W.find(w=>w.category.test(String(item.cat_label||'')+' '+String(item.category||''))||w.products.test(String(item.name||'')));
     const box=node('div','world-product-motion');box.dataset.world=w?.key||'pass';
     const bg=node('img','world-bg');bg.alt='';bg.src='/assets/product-worlds/'+(w?.key||'ai')+'.webp';box.append(bg);
-    const copy=node('div','world-motion-details');copy.append(node('small','',en?'SmartServices visual preview':'معاينة موشن من SmartServices'));
+    const copy=node('div','world-motion-details');copy.append(node('small','',PUBLISHER_REFERENCES.has(photoFor(item))?(en?'Publisher visual reference · plan details may differ':'صورة من الناشر • راجع تفاصيل الباقة'):(en?'Service illustration':'تصميم توضيحي للخدمة')));
     const localLogo=logoFor(item,options.asset);
     const mark=node('img','world-motion-logo');mark.alt='';mark.src=localLogo;mark.addEventListener('error',()=>{mark.src='/bot_logo.png'},{once:true});
     copy.append(mark,node('h3','',String(item.name||'')));
@@ -243,5 +267,5 @@
     box.append(copy,visual);stage.replaceChildren(box);runMotion(box);
   }
   function togglePause(){state.paused=!state.paused;refreshCardMotion();if(state.paused)cleanMotion();else if(state.active)runMotion(state.root?.querySelector('.world-stage[data-world="'+state.active+'"]'));updatePause()}
-  global.ProductWorlds={render,togglePause,group,renderProductMotion,enhanceCatalogue,stopMotion:cleanMotion,graphicType,logoFor,photoFor};
+  global.ProductWorlds={render,togglePause,group,renderProductMotion,enhanceCatalogue,stopMotion:cleanMotion,graphicType,logoFor,photoFor,publisherReferenceFor:item=>PUBLISHER_REFERENCES.has(photoFor(item))};
 })(window);

@@ -59,5 +59,13 @@ for(const [name,key] of photography){
   assert(fs.existsSync(path.join(root,'assets/service-art',key+'.webp')));
 }
 assert.equal(w.ProductWorlds.photoFor({name:'Unknown service'}),null);
-assert.equal(grid.querySelector('.service-photo').getAttribute('src'),'/assets/service-art/chatgpt.webp');
+assert.equal(grid.querySelector('.service-photo').getAttribute('src'),'/assets/service-reference/chatgpt.webp');
 console.log('27 locally hosted editorial image families; exact brand matching and unknown-service SVG fallback tested.');
+const refs=JSON.parse(fs.readFileSync(path.join(root,'assets/service-reference/SOURCES.json'),'utf8'));
+assert.equal(Object.keys(refs).length,25);
+for(const [name,key] of photography){
+  assert.equal(w.ProductWorlds.publisherReferenceFor({name}),key in refs);
+  if(key in refs){assert(fs.existsSync(path.join(root,'assets/service-reference',key+'.webp')));assert(refs[key].source_page.startsWith('https://'));}
+}
+assert.equal(w.ProductWorlds.publisherReferenceFor({name:'Muse AI'}),false);
+console.log('25 publisher-sourced visual references, attribution manifest, and honest illustrated fallbacks verified.');
