@@ -159,3 +159,6 @@ html[dir="rtl"] .world-product-motion::before{transform:scaleX(-1)}
   .catalog-main .products-grid:not(.list-view) .p-meta{gap:5px}
   .catalog-main .products-grid:not(.list-view) .p-tools{gap:5px}
 }
+/* Navigating from chapters or filters keeps the catalogue title and artwork below the fixed toolbar. */
+#catalogSection,#servicesGrid{scroll-margin-top:88px}
+@media(max-width:760px){#catalogSection,#servicesGrid{scroll-margin-top:76px}}
