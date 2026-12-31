@@ -2,6 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="google-site-verification" content="QOVGakxaIR_6pDeSniN2YIiZpiMB5Ekgtzc4Tcs_uEU" />
 <meta name="description" content="SMART SERVICE — متجر الاشتراكات الرقمية وأدوات الذكاء الاصطناعي ChatGPT Plus وClaude وCursor وCanva Pro وNetflix وVPN بأرخص سعر وتسليم فوري عبر تيليجرام في مصر والوطن العربي.">
@@ -1129,7 +1130,7 @@ try {
 .hero-title{line-height:1.38;letter-spacing:normal;text-wrap:balance}
 .hero-grad{background:none;color:var(--accent-2);-webkit-text-fill-color:currentColor}
 .hero-desc{line-height:1.85;max-width:48ch}
-.hero-ctas .btn:not(.btn-ghost),.p-btns .btn:not(.btn-ghost):not(.btn-cart){background:var(--accent);color:#101416;box-shadow:none}
+body:not([class*="theme-"]) :is(.hero-ctas,.p-btns) .btn:not(.btn-ghost):not(.btn-cart){background:var(--accent);color:#101416;box-shadow:none}
 .cat-cards-grid{display:flex;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;gap:8px;padding:4px 0 10px}
 .cat-cards-grid .cat-card{flex:1 0 124px;scroll-snap-align:start;padding:13px 10px;border-radius:14px}
 .cat-card.active{border-color:var(--accent);background:var(--accent-glow)}
@@ -1146,6 +1147,11 @@ try {
  @keyframes studioOrbits{from{opacity:0;transform:rotate(19deg) scale(.9)}}
 }
 @media(prefers-reduced-motion:reduce){.p-card,.p-media img,.btn,.cat-card{transition:none!important;transform:none!important}}
+.cat-cards-grid .cat-card{font:inherit;color:var(--text);text-align:start}
+.cat-card:focus-visible,.btn:focus-visible,.search-input:focus-visible{outline:2px solid var(--accent-2);outline-offset:2px}
+.products-grid .p-card{min-width:0;overflow-wrap:anywhere}
+.p-btns .btn{white-space:normal}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}}
 </style>
 </head>
 <body class="layout-bento_showcase">
@@ -1312,7 +1318,7 @@ try {
 
     <div class="toolbar">
       <div class="search-wrap">
-        <input id="srvSearchInput" class="search-input" placeholder="ابحث عن خدمة (ChatGPT, Canva, Gemini, Cursor...)" oninput="renderServices();renderSearchSuggestions();" onfocus="renderSearchSuggestions()" onblur="setTimeout(()=>hideSearchSuggestions(),180)">
+        <input id="srvSearchInput" type="search" aria-label="بحث / Search" class="search-input" placeholder="ابحث عن خدمة (ChatGPT, Canva, Gemini, Cursor...)" oninput="renderServices();renderSearchSuggestions();" onfocus="renderSearchSuggestions()" onblur="setTimeout(()=>hideSearchSuggestions(),180)">
         <div id="srvSearchSuggest" class="search-suggest"></div>
       </div>
       <select id="srvDurFilter" class="select-ctrl" onchange="renderServices()" aria-label="تصفية حسب المدة">
@@ -1341,7 +1347,7 @@ try {
     </div>
 
     <div class="cats-pills" id="categoryContainer"></div>
-    <div id="catalogResultsBar" class="results-bar" style="display:none;"></div>
+    <div id="catalogResultsBar" role="status" class="results-bar" style="display:none;"></div>
     <div class="products-grid" id="servicesGrid">
       <div class="skel-card" aria-hidden="true"><div class="skel-bar" style="height:142px; margin-bottom:12px;"></div><div class="skel-bar" style="height:16px; width:72%; margin-bottom:8px;"></div><div class="skel-bar" style="height:12px; width:50%; margin-bottom:16px;"></div><div class="skel-bar" style="height:36px; width:100%;"></div></div>
       <div class="skel-card" aria-hidden="true"><div class="skel-bar" style="height:142px; margin-bottom:12px;"></div><div class="skel-bar" style="height:16px; width:72%; margin-bottom:8px;"></div><div class="skel-bar" style="height:12px; width:50%; margin-bottom:16px;"></div><div class="skel-bar" style="height:36px; width:100%;"></div></div>
@@ -1878,12 +1884,18 @@ function syncAbandonedCart() {
   }, 900);
 }
 
+function stockAllows(s, qty) {
+  if (s && (s.stock == null || Number(s.stock) >= qty)) return true;
+  showToast(_isEn() ? 'Requested quantity unavailable' : 'الكمية المطلوبة غير متاحة', 'ℹ️');
+  return false;
+}
 function addToCart(id, ev) {
   if (ev) ev.stopPropagation();
   const s = STORE.services.find(x => String(x.id) === String(id));
   if (!s) return;
   const ex = CART.find(x => String(x.id) === String(id));
-  if (ex) ex.qty = (ex.qty || 1) + 1;
+  if (!stockAllows(s, ex ? Number(ex.qty || 1) + 1 : 1)) return;
+  if (ex) ex.qty = Number(ex.qty || 1) + 1;
   else CART.push({ id: s.id, name: s.name, price_egp: Number(s.price_egp || 0), logo_url: _assetUrl(s.logo_url, '/bot_logo.png'), qty: 1 });
   saveCart();
   showToast(_isEn() ? 'Service added to cart' : 'تمت إضافة الخدمة إلى السلة', '🛒');
@@ -1897,7 +1909,9 @@ function removeFromCart(id) {
 function updateCartQty(id, delta) {
   const item = CART.find(x => String(x.id) === String(id));
   if (!item) return;
-  item.qty = (item.qty || 1) + delta;
+  const next = Number(item.qty || 1) + delta;
+  if (delta > 0 && !stockAllows(STORE.services.find(s => String(s.id) === String(id)), next)) return;
+  item.qty = next;
   if (item.qty <= 0) removeFromCart(id);
   else saveCart();
 }
@@ -2755,11 +2769,11 @@ function renderCategories() {
       const unitLbl = en ? 'items' : 'خدمة';
       const icName = _catLucideIcon(c);
       return `
-      <div class="cat-card ${c === CURRENT_CAT ? 'active' : ''}" onclick="selectCategory(${inlineJsArg(c)}); scrollToCatalog();">
-        <div class="cat-card-ic"><i data-lucide="${icName}" class="ico"></i></div>
-        <div class="cat-card-title">${escapeHtml(disp)}</div>
-        <div class="cat-card-cnt">${c === 'ALL' ? STORE.services.length : counts[c]} ${unitLbl}</div>
-      </div>`;
+      <button type="button" aria-pressed="${c === CURRENT_CAT}" class="cat-card ${c === CURRENT_CAT ? 'active' : ''}" onclick="selectCategory(${inlineJsArg(c)}); scrollToCatalog();">
+        <span class="cat-card-ic"><i data-lucide="${icName}" class="ico"></i></span>
+        <span class="cat-card-title">${escapeHtml(disp)}</span>
+        <span class="cat-card-cnt">${c === 'ALL' ? STORE.services.length : counts[c]} ${unitLbl}</span>
+      </button>`;
     }).join('');
   }
   _refreshLucideIcons();
@@ -2926,7 +2940,7 @@ function renderServices() {
   if (fKey !== _LAST_FILTER_KEY) { CATALOG_LIMIT = 12; _LAST_FILTER_KEY = fKey; }
   let list = (STORE.services || []).filter(s => {
     const mCat = CURRENT_CAT === 'ALL' || s.cat_label === CURRENT_CAT;
-    const mQ = !q || s.name.toLowerCase().includes(q) || (s.category || '').toLowerCase().includes(q) || (s.description || '').toLowerCase().includes(q);
+    const mQ = !q || [s.name, s.cat_label, s.category, s.description].some(v => String(v || '').toLowerCase().includes(q));
     const avail = s.stock === undefined || s.stock === null || Number(s.stock) > 0;
     const mQf = CURRENT_QF === 'all' || (CURRENT_QF === 'avail' && avail) || (CURRENT_QF === 'offers' && (s.is_offer || (s.old_price_egp > s.price_egp))) || (CURRENT_QF === 'wishlist' && WISHLIST.includes(String(s.id)));
     const maxP = Number((document.getElementById('srvMaxPrice') || {}).value || 0);
