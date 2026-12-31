@@ -1115,6 +1115,41 @@ try {
   ::-webkit-scrollbar { width: 7px; height: 7px; }
   ::-webkit-scrollbar-track { background: rgba(8, 13, 22, 0.65); }
   ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, rgba(34, 211, 238, 0.45), rgba(124, 58, 237, 0.45)); border-radius: 999px; }
+/* Preserve the configured store theme and layout. */
+.hero-title {line-height:1.32;letter-spacing:normal}
+.hb-name,.store-item-name,.cat-card-title,.p-feats,.p-title {
+  white-space:normal;overflow-wrap:anywhere;line-height:1.55;min-width:0;
+}
+.hb-name,.store-item-name,.cat-card-title {font-size:14px}
+.p-title {display:block;font-size:16px}
+.p-feats,.p-desc-short,.plan-duration {font-size:13px;color:var(--muted)}
+.p-feats:empty{display:none}
+.cat-cards-grid .cat-card{font:inherit;text-align:start;color:var(--text)}
+.cat-card:focus-visible,.p-btns button:focus-visible{outline:2px solid var(--accent-2);outline-offset:-3px}
+.cat-card-cnt {margin-top:auto}
+.cat-cards-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,136px),1fr));gap:10px}
+.p-card,.p-price-row>* {min-width:0}
+.p-price-row {align-items:center;flex-wrap:wrap}
+.p-cur {font-size:19px}
+.p-card .p-btns .btn,.hero-ctas .btn {min-height:44px;font-size:14px;white-space:normal}
+.p-card .p-tag {max-width:calc(100% - 140px);overflow-wrap:anywhere}
+.p-card .wish-btn {width:42px;height:42px}
+.p-card .cmp-btn {inset-inline-end:59px;min-height:40px}
+.p-card .card-watch-btn {min-height:40px}
+#catalogSection,#visualCatsGrid {scroll-margin-top:100px}
+@media(min-width:1100px){
+ .cat-cards-grid:has(>:nth-child(9):last-child){grid-template-columns:repeat(9,minmax(0,1fr))}
+ .cat-cards-grid .cat-card{padding:12px 9px}
+}
+@media(max-width:600px){
+ .cat-cards-grid{display:flex;overflow-x:auto;scroll-snap-type:x proximity;padding-block:4px 10px}
+ .cat-cards-grid .cat-card{flex:0 0 138px;scroll-snap-align:start}
+ .hero-main .hero-title{font-size:28px}
+ .p-btns{grid-template-columns:1.25fr 1fr}
+}
+@media(prefers-reduced-motion:reduce){
+ .p-card,.p-media img,.cat-card,.hb-item,.btn{transform:none!important;transition:none!important}
+}
 </style>
 </head>
 <body class="layout-bento_showcase">
@@ -1281,7 +1316,7 @@ try {
 
     <div class="toolbar">
       <div class="search-wrap">
-        <input id="srvSearchInput" class="search-input" placeholder="ابحث عن خدمة (ChatGPT, Canva, Gemini, Cursor...)" oninput="renderServices();renderSearchSuggestions();" onfocus="renderSearchSuggestions()" onblur="setTimeout(()=>hideSearchSuggestions(),180)">
+        <input id="srvSearchInput" aria-label="بحث / Search" class="search-input" placeholder="ابحث عن خدمة (ChatGPT, Canva, Gemini, Cursor...)" oninput="renderServices();renderSearchSuggestions();" onfocus="renderSearchSuggestions()" onblur="setTimeout(()=>hideSearchSuggestions(),180)">
         <div id="srvSearchSuggest" class="search-suggest"></div>
       </div>
       <select id="srvDurFilter" class="select-ctrl" onchange="renderServices()" aria-label="تصفية حسب المدة">
@@ -1310,7 +1345,7 @@ try {
     </div>
 
     <div class="cats-pills" id="categoryContainer"></div>
-    <div id="catalogResultsBar" class="results-bar" style="display:none;"></div>
+    <div id="catalogResultsBar" role="status" class="results-bar" style="display:none;"></div>
     <div class="products-grid" id="servicesGrid">
       <div class="skel-card" aria-hidden="true"><div class="skel-bar" style="height:142px; margin-bottom:12px;"></div><div class="skel-bar" style="height:16px; width:72%; margin-bottom:8px;"></div><div class="skel-bar" style="height:12px; width:50%; margin-bottom:16px;"></div><div class="skel-bar" style="height:36px; width:100%;"></div></div>
       <div class="skel-card" aria-hidden="true"><div class="skel-bar" style="height:142px; margin-bottom:12px;"></div><div class="skel-bar" style="height:16px; width:72%; margin-bottom:8px;"></div><div class="skel-bar" style="height:12px; width:50%; margin-bottom:16px;"></div><div class="skel-bar" style="height:36px; width:100%;"></div></div>
@@ -2325,6 +2360,28 @@ function _assetUrl(u, fallback = '/bot_logo.png') {
   return '/' + s;
 }
 
+const storeAliases = [
+  ['chatgpt','شات جي بي تي','تشات جي بي تي'],
+  ['canva','كانفا','كانڤا'], ['claude','كلود'], ['gemini','جيميني','جيميناي','جيمناي'],
+  ['capcut','كاب كت'], ['microsoft','مايكروسوفت'], ['grammarly','جرامرلي','غرامرلي'],
+  ['expressvpn','اكسبريس في بي ان'], ['cursor','كيرسر','كورسر']
+];
+function storeSearchKey(value) {
+  return String(value ?? '').toLowerCase().normalize('NFKD')
+    .replace(/[\u064B-\u065F\u0640\s-]/g, '');
+}
+function serviceMatches(s, query) {
+  const key = storeSearchKey(query);
+  if (!key) return true;
+  const name = storeSearchKey(s.name);
+  if ([name,s.cat_label,s.category,s.description].some(v => storeSearchKey(v).includes(key))) return true;
+  return storeAliases.some(([brand,...aliases]) => name.includes(brand) &&
+    aliases.some(alias => name.replace(brand,storeSearchKey(alias)).includes(key)));
+}
+function catalogPreviousPrice(s, price) {
+  const old = Number(s.old_price_egp);
+  return Number.isFinite(old) && old > price ? old : 0;
+}
 function renderSearchSuggestions() {
   const box = document.getElementById('srvSearchSuggest');
   const inp = document.getElementById('srvSearchInput');
@@ -2332,7 +2389,7 @@ function renderSearchSuggestions() {
   if (_STORE_LOAD_STATE !== 'ready') { box.classList.remove('open'); box.innerHTML = ''; return; }
   const q = (inp.value || '').trim().toLowerCase();
   if (!q) { box.classList.remove('open'); box.innerHTML = ''; return; }
-  const matches = (STORE.services || []).filter(s => ((s.name || '') + ' ' + (s.category || '')).toLowerCase().includes(q)).slice(0, 6);
+  const matches = (STORE.services || []).filter(s => serviceMatches(s, q)).slice(0, 6);
   if (!matches.length) { box.classList.remove('open'); box.innerHTML = ''; return; }
   box.innerHTML = matches.map(s => `<div class="suggest-item" onmousedown="openSrvModal(${inlineJsArg(s.id)});hideSearchSuggestions();"><span>${escapeHtml(s.name)}</span><b style="color:var(--accent-2);">${fmtPrice(s.price_egp)}</b></div>`).join('');
   box.classList.add('open');
@@ -2724,11 +2781,11 @@ function renderCategories() {
       const unitLbl = en ? 'items' : 'خدمة';
       const icName = _catLucideIcon(c);
       return `
-      <div class="cat-card ${c === CURRENT_CAT ? 'active' : ''}" onclick="selectCategory(${inlineJsArg(c)}); scrollToCatalog();">
-        <div class="cat-card-ic"><i data-lucide="${icName}" class="ico"></i></div>
-        <div class="cat-card-title">${escapeHtml(disp)}</div>
-        <div class="cat-card-cnt">${c === 'ALL' ? STORE.services.length : counts[c]} ${unitLbl}</div>
-      </div>`;
+      <button type="button" aria-pressed="${c === CURRENT_CAT}" class="cat-card ${c === CURRENT_CAT ? 'active' : ''}" onclick="selectCategory(${inlineJsArg(c)}); scrollToCatalog();">
+        <span class="cat-card-ic"><i data-lucide="${icName}" class="ico"></i></span>
+        <span class="cat-card-title">${escapeHtml(disp)}</span>
+        <span class="cat-card-cnt">${c === 'ALL' ? STORE.services.length : counts[c]} ${unitLbl}</span>
+      </button>`;
     }).join('');
   }
   _refreshLucideIcons();
@@ -2755,7 +2812,7 @@ function renderSpotlights() {
       <div class="rail-card" onclick="openSrvModal(${inlineJsArg(s.id)})">
         <img src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" alt="">
         <div style="flex:1; min-width:0;">
-          <div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(s.name)}</div>
+          <div class="store-item-name" style="font-weight:700;">${escapeHtml(s.name)}</div>
           <div style="font-size:11.5px; color:var(--muted);">${escapeHtml(_tFrag(s.duration || (en ? 'Instant' : 'فوري')))}</div>
           <div style="font-size:14px; font-weight:800; color:var(--accent-2); margin-top:3px;">${fmtPrice(s.price_egp)}</div>
         </div>
@@ -2772,7 +2829,7 @@ function renderSpotlights() {
       <div class="rail-card" onclick="openSrvModal(${inlineJsArg(s.id)})">
         <img src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" alt="">
         <div style="flex:1; min-width:0;">
-          <div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(s.name)}</div>
+          <div class="store-item-name" style="font-weight:700;">${escapeHtml(s.name)}</div>
           <div style="font-size:11.5px; color:var(--muted);">${Number(s.sold_count || 0) > 0 ? (en ? `${s.sold_count} orders` : `${s.sold_count} طلب مكتمل`) : (en ? 'Popular Choice' : 'الأكثر طلباً')}</div>
           <div style="font-size:14px; font-weight:800; color:var(--accent-2); margin-top:3px;">${fmtPrice(s.price_egp)}</div>
         </div>
@@ -2895,7 +2952,7 @@ function renderServices() {
   if (fKey !== _LAST_FILTER_KEY) { CATALOG_LIMIT = 12; _LAST_FILTER_KEY = fKey; }
   let list = (STORE.services || []).filter(s => {
     const mCat = CURRENT_CAT === 'ALL' || s.cat_label === CURRENT_CAT;
-    const mQ = !q || s.name.toLowerCase().includes(q) || (s.category || '').toLowerCase().includes(q) || (s.description || '').toLowerCase().includes(q);
+    const mQ = serviceMatches(s, q);
     const avail = s.stock === undefined || s.stock === null || Number(s.stock) > 0;
     const mQf = CURRENT_QF === 'all' || (CURRENT_QF === 'avail' && avail) || (CURRENT_QF === 'offers' && (s.is_offer || (s.old_price_egp > s.price_egp))) || (CURRENT_QF === 'wishlist' && WISHLIST.includes(String(s.id)));
     const maxP = Number((document.getElementById('srvMaxPrice') || {}).value || 0);
@@ -2929,7 +2986,7 @@ function renderServices() {
   }
   grid.innerHTML = visibleList.map(s => {
     const pEgp = Number(s.price_egp || 0);
-    const oEgp = Number(s.old_price_egp || Math.round(pEgp * 1.3));
+    const oEgp = catalogPreviousPrice(s, pEgp);
     const pct = oEgp > pEgp ? Math.round((1 - pEgp / oEgp) * 100) : 0;
     const avail = s.stock === undefined || s.stock === null || Number(s.stock) > 0;
     const wished = WISHLIST.includes(String(s.id));
@@ -2956,7 +3013,6 @@ function renderServices() {
           <img src="${escapeAttr(banner)}" onerror="if(!this.dataset.triedFb){this.dataset.triedFb='1';this.src=${inlineJsArg(bannerFallback)};}else{this.onerror=null;this.src='/hero_ai.jpg';}" alt="${escapeAttr(s.image_alt || s.name)}" loading="lazy">
           <button type="button" class="wish-btn ${wished ? 'wished' : ''}" onclick="toggleWishlist(${inlineJsArg(s.id)}, event)" aria-label="Wishlist">${wished ? '❤️' : '🤍'}</button>
           <span class="p-tag">${escapeHtml(badgeClean)}${pct > 4 ? ` • -${pct}%` : ''}</span>
-          <span class="p-dur">${escapeHtml(_tFrag(s.duration || (en ? 'Instant' : 'فوري')))}</span>
           ${cardVideoControl}
           <button type="button" class="cmp-btn ${isCmp ? 'active' : ''}" onclick="toggleCompare(${inlineJsArg(s.id)}, event)" title="${en ? 'Compare' : 'مقارنة'}">${isCmp ? '✓' : (en ? 'Compare' : 'قارن')}</button>
         </div>
@@ -2974,8 +3030,9 @@ function renderServices() {
         <div class="p-foot">
           <div class="p-price-row">
             <div>
-              <div class="p-old"><span class="p-old-val">${fmtPrice(oEgp)}</span>${pct > 4 ? `<span class="p-save">-${pct}%</span>` : ''}</div>
+              ${oEgp ? `<div class="p-old"><span class="p-old-val">${fmtPrice(oEgp)}</span>${pct > 4 ? `<span class="p-save">-${pct}%</span>` : ''}</div>` : ''}
               <div class="p-cur">${fmtPrice(pEgp)}</div>
+              ${s.duration ? `<div class="plan-duration">${escapeHtml(_tFrag(s.duration))}</div>` : ''}
             </div>
             <span style="font-size:11px; color:var(--success); font-weight:700;">${escapeHtml(_tFrag(s.delivery_type || (en ? 'Instant Delivery' : 'تسليم فوري')).replace(/^[\u2600-\u27BF\u{1F300}-\u{1FAFF}\s]+/u, ''))}</span>
           </div>
@@ -3190,7 +3247,7 @@ function renderRecentlyViewed() {
     <div class="rail-card" onclick="openSrvModal(${inlineJsArg(s.id)})">
       <img src="${escapeAttr(_assetUrl(s.logo_url, '/bot_logo.png'))}" onerror="this.src='/bot_logo.png'" alt="${escapeAttr(s.name)}" loading="lazy">
       <div style="flex:1; min-width:0;">
-        <div style="font-size:13px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(s.name)}</div>
+        <div class="store-item-name" style="font-weight:800;">${escapeHtml(s.name)}</div>
         <div style="font-size:12px; color:var(--muted);">⏱️ ${escapeHtml(s.duration || 'فوري')}</div>
         <div style="font-size:14px; font-weight:800; color:var(--accent-2); margin-top:3px;">${fmtPrice(s.price_egp)}</div>
       </div>
@@ -3630,7 +3687,7 @@ function openSrvModal(id, updateHash = true) {
   const refundPolicy = s.refund_policy || (isCdkOrNoWar ? (en ? 'Non-refundable once digital key is redeemed.' : 'لا يوجد استرجاع بعد تسليم وتفعيل الكود بنجاح.') : (en ? 'Automatic wallet refund if order cannot be fulfilled.' : 'يتم الاستبدال أو رد المبلغ للمحفظة في حال تعذر التفعيل قبل التسليم.'));
   const mainFallback = _assetUrl(s.banner_img || `/posters/${s.id}.jpg`, `/posters/${s.id}.jpg`);
   const _mP = Number(s.price_egp || 0);
-  const _mO = Number(s.old_price_egp || Math.round(_mP * 1.3));
+  const _mO = catalogPreviousPrice(s, _mP);
   const _mOrigin = (typeof API_BASE !== 'undefined' && API_BASE) ? String(API_BASE).replace(/\/+$/, '') : '';
   const _mQs = `p=${encodeURIComponent(_mP)}${_mO > _mP ? `&o=${encodeURIComponent(_mO)}` : ''}`;
   const mainImg = _mOrigin ? `${_mOrigin}/api/poster/${encodeURIComponent(s.id)}.jpg?${_mQs}` : `/api/poster/${encodeURIComponent(s.id)}.jpg?${_mQs}`;
