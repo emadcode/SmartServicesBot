@@ -346,7 +346,7 @@ class CashGatewayTests(unittest.TestCase):
             adm_mk = ns["get_recharge_gateway_markup"](lg, user_id=admin_uid, chat_id=admin_uid)
             self.assertNotIn("recharge_gate_sandbox", _cbs(cust_mk))
             self.assertIn("recharge_gate_egp", _cbs(cust_mk))
-            self.assertIn("recharge_gate_paypal", _cbs(cust_mk))
+            self.assertNotIn("recharge_gate_paypal", _cbs(cust_mk))
             self.assertIn("recharge_gate_sandbox", _cbs(adm_mk))
 
         # EGP submenu also hides sandbox button from customer & shows it to admin

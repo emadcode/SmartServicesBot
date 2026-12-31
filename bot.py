@@ -21282,6 +21282,23 @@ def get_recharge_gateway_text(lang='ar'):
         "اختر طريقة الدفع أو <b>اكتب المبلغ الذي شحنته بالأرقام مباشرة (مثال: 10)</b> أو أرسل <b>صورة الإيصال 📸</b>:"
     )
 
+def _paypal_new_checkout_enabled():
+    try:
+        return smart_bot_studio.get_recharge_design(DATA_DIR).get("show_paypal") is True
+    except Exception:
+        return False
+
+
+def _reject_disabled_paypal_callback(call):
+    try:
+        lang, _ = get_user_lang_curr(call.message.chat.id)
+        msg = ("PayPal is temporarily unavailable. If you've already paid, contact support."
+               if lang == "en" else "PayPal غير متاح حاليًا. لو دفعت بالفعل تواصل مع الدعم.")
+        bot.answer_callback_query(call.id, msg, show_alert=True)
+    except Exception:
+        pass
+
+
 def get_recharge_gateway_markup(lang='ar', user_id=None, chat_id=None):
     markup = InlineKeyboardMarkup(row_width=1)
     cfg = _get_avenor_cfg()
@@ -21303,7 +21320,7 @@ def get_recharge_gateway_markup(lang='ar', user_id=None, chat_id=None):
             pp_st = rr["paypal_style"] if rr["paypal_style"] != "default" else None
             hm_st = rr["home_style"] if rr["home_style"] != "default" else None
             b_egp = mk_inline_btn(rr["egp_label"], style=egp_st, callback_data="recharge_gate_egp")
-            b_pp = mk_inline_btn(rr["paypal_label"], style=pp_st, callback_data="recharge_gate_paypal") if rr["show_paypal"] else None
+            b_pp = mk_inline_btn(rr["paypal_label"], style=pp_st, callback_data="recharge_gate_paypal") if rr["show_paypal"] and _paypal_new_checkout_enabled() else None
             if rr["btn_layout"] == "pair" and b_pp is not None:
                 markup.row(b_egp, b_pp)
             else:
@@ -21323,7 +21340,6 @@ def get_recharge_gateway_markup(lang='ar', user_id=None, chat_id=None):
             markup.add(InlineKeyboardButton("🟣 Instant Pay AvenorPay (Vodafone Cash / Crypto)", callback_data="recharge_gate_avenor"))
         markup.add(
             InlineKeyboardButton(egp_lbl, callback_data="recharge_gate_egp"),
-            InlineKeyboardButton("🅿️ PayPal ($)", callback_data="recharge_gate_paypal"),
         )
         if show_sandbox:
             markup.add(InlineKeyboardButton("🧪 Test Top-Up (Admin Sandbox)", callback_data="recharge_gate_sandbox"))
@@ -21334,7 +21350,6 @@ def get_recharge_gateway_markup(lang='ar', user_id=None, chat_id=None):
             markup.add(InlineKeyboardButton("🟣 دفع فوري AvenorPay (فودافون كاش / كريبتو)", callback_data="recharge_gate_avenor"))
         markup.add(
             InlineKeyboardButton(egp_lbl, callback_data="recharge_gate_egp"),
-            InlineKeyboardButton("🅿️ PayPal ($)", callback_data="recharge_gate_paypal"),
         )
         if show_sandbox:
             markup.add(InlineKeyboardButton("🧪 شحن تجريبي (Sandbox — أدمن فقط)", callback_data="recharge_gate_sandbox"))
@@ -22101,6 +22116,8 @@ def handle_binance_disabled(call):
 
 @bot.callback_query_handler(func=lambda call: call.data == 'recharge_gate_paypal')
 def handle_recharge_gate_paypal(call):
+    if not _paypal_new_checkout_enabled():
+        return _reject_disabled_paypal_callback(call)
     try: bot.answer_callback_query(call.id)
     except: pass
     markup = InlineKeyboardMarkup(row_width=2).add(
@@ -22120,6 +22137,8 @@ def handle_recharge_gate_paypal(call):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('recharge_usd_paypal_'))
 def handle_recharge_usd_paypal_amt(call):
+    if not _paypal_new_checkout_enabled():
+        return _reject_disabled_paypal_callback(call)
     user_id = call.message.chat.id
     try: bot.answer_callback_query(call.id)
     except: pass
@@ -22145,6 +22164,8 @@ def handle_recharge_usd_paypal_amt(call):
 
 @bot.callback_query_handler(func=lambda call: call.data == 'recharge_custom_paypal')
 def handle_custom_usd_prompt(call):
+    if not _paypal_new_checkout_enabled():
+        return _reject_disabled_paypal_callback(call)
     user_id = call.message.chat.id
     try: bot.answer_callback_query(call.id)
     except: pass
@@ -22153,6 +22174,13 @@ def handle_custom_usd_prompt(call):
     _set_next_step_only(user_id, process_custom_usd_amount)
 
 def process_custom_usd_amount(message):
+    if not _paypal_new_checkout_enabled():
+        user_id = message.chat.id
+        bot.clear_step_handler_by_chat_id(user_id)
+        lang, _ = get_user_lang_curr(user_id)
+        bot.send_message(user_id, "PayPal is temporarily unavailable." if lang == "en"
+                         else "PayPal غير متاح حاليًا. لو دفعت بالفعل تواصل مع الدعم.")
+        return
     user_id = message.chat.id
     if _route_if_menu_or_command(message):
         return
@@ -24047,6 +24075,8 @@ def _direct_ipa_status(call):
 
 @bot.callback_query_handler(func=lambda call: call.data in ['pay_egypt', 'pay_instapay', 'pay_paypal', 'pay_instapay_direct'])
 def choose_payment_gateway(call):
+    if call.data == "pay_paypal" and not _paypal_new_checkout_enabled():
+        return _reject_disabled_paypal_callback(call)
     user_id = call.message.chat.id
     lg, _ = get_user_lang_curr(user_id)
     try: bot.answer_callback_query(call.id)
