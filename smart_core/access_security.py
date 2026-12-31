@@ -110,3 +110,62 @@ def staff_state(payload, role):
     result.update({'services':result.get('services',[]),'users':result.get('users',[]),'orders':result.get('orders',[]),
                    'pending_deposits':result.get('pending_deposits',[])})
     return result
+
+
+def private_telegram_actor(call):
+    """Return the authenticated private-chat actor, never a group/chat ID."""
+    message = getattr(call, 'message', None)
+    chat = getattr(message, 'chat', None)
+    actor = getattr(getattr(call, 'from_user', None), 'id', None)
+    chat_id = getattr(chat, 'id', None)
+    if getattr(chat, 'type', None) != 'private' or actor is None or chat_id is None:
+        return None
+    if str(actor) != str(chat_id) or not str(actor).isascii() or not str(actor).isdigit():
+        return None
+    return str(actor)
+
+
+def consume_wallet_confirmation(records, lock, order_id, action, actor, now, ttl=900):
+    """Consume a fresh confirmation exactly once, only for its actual owner."""
+    if action not in {'ok', 'no'} or not actor or not order_id:
+        return None
+    with lock:
+        record = records.get(order_id)
+        if not isinstance(record, dict) or str(record.get('telegram_id')) != actor:
+            return None
+        try:
+            age = now - float(record.get('created_at'))
+        except (ValueError, TypeError, OverflowError):
+            return None
+        if not 0 <= age <= ttl:
+            return None
+        return records.pop(order_id, None)
+
+
+def finite_cent_amount(value, *, allow_negative=False, allow_zero=False):
+    """Validate monetary inputs without silently rounding an invalid amount."""
+    import math
+    if isinstance(value, bool):
+        return None
+    try:
+        amount = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not math.isfinite(amount):
+        return None
+    rounded = round(amount, 2)
+    # Tolerance only for binary-floating-point representation noise.
+    if abs(amount - rounded) > 1e-8 or (not allow_negative and rounded < 0):
+        return None
+    if rounded == 0 and not allow_zero:
+        return None
+    return rounded
+
+
+def safe_activity_label(value):
+    """Historical/free-form analytics labels are never exposed as message text."""
+    value = str(value or '')
+    allowed = {'visit', 'button', 'command', 'text_message', 'photo', 'message', '/start', 'start'}
+    if value in allowed:
+        return value
+    return "button" if value.startswith('cb:') else "text_message"

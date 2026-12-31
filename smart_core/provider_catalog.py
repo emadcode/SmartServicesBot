@@ -28,7 +28,7 @@ PROVIDER_FIELDS = ("id", "name", "api_url", "order_url", "api_key", "api_mode",
                    "currency", "markup_percent", "auto_order")
 
 
-def public_https_address(url, resolver=None):
+def public_https_address(url, resolver=None, *, allow_query=False):
     """Reject local/private/special targets before dialing; return pinned addresses."""
     try:
         raw = str(url)
@@ -37,7 +37,7 @@ def public_https_address(url, resolver=None):
         parsed = urlsplit(raw)
         host = parsed.hostname
         if (parsed.scheme != "https" or not host or parsed.username is not None
-                or parsed.password is not None or parsed.fragment or parsed.query
+                or parsed.password is not None or parsed.fragment or (parsed.query and not allow_query)
                 or parsed.port not in (None, 443) or "%" in host
                 or chr(92) in parsed.netloc or host.lower().rstrip(".") == "localhost"):
             raise ValueError
@@ -65,15 +65,20 @@ class Response:
 
 
 def secure_catalog_request(url, *, method="GET", headers=None, params=None,
-                           json_body=None, form_body=None, timeout=12):
+                           json_body=None, form_body=None, timeout=12, max_body=MAX_BODY, allow_query=False):
     """Direct HTTPS: validated IP pinned to connection, original host used for TLS/SNI.
     Never follow redirects, use proxies, or return internal exception details.
     """
-    parsed, addresses = public_https_address(url)
+    parsed, addresses = public_https_address(url, allow_query=allow_query)
+    max_body = min(int(max_body), 6 * 1024 * 1024)
+    if max_body <= 0:
+        raise ValueError("Invalid response limit")
     hdr = dict(headers or {})
     path = parsed.path or "/"
+    if parsed.query:
+        path += "?" + parsed.query
     if params:
-        path += "?" + urlencode(params)
+        path += ("&" if parsed.query else "?") + urlencode(params)
     body = None
     if json_body is not None:
         hdr["Content-Type"] = "application/json"
@@ -93,8 +98,8 @@ def secure_catalog_request(url, *, method="GET", headers=None, params=None,
         response = connection.getresponse()
         if 300 <= response.status < 400:
             raise ValueError("API redirects are not supported; enter the final HTTPS endpoint")
-        raw = response.read(MAX_BODY + 1)
-        if len(raw) > MAX_BODY:
+        raw = response.read(max_body + 1)
+        if len(raw) > max_body:
             raise ValueError("API response exceeded the catalogue size limit")
         return Response(response.status, raw)
     except (OSError, http.client.HTTPException):

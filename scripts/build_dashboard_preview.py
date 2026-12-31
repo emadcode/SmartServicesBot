@@ -1,7 +1,7 @@
 """Create an isolated, synthetic-only static preview; production docs untouched."""
 from pathlib import Path
 from datetime import date,timedelta
-import ast, argparse, json, shutil
+import ast, argparse, json, shutil, re
 ROOT=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser();parser.add_argument('output',type=Path);args=parser.parse_args()
 out=args.output.resolve()
@@ -25,7 +25,9 @@ verification={'ok':True,'sandbox_excluded':True,'evidence_only_policy':True,'sum
 runtime=(ROOT/'scripts/preview/fixture-runtime.js').read_text().replace('__SMARTSERVICE_FIXTURE__',json.dumps(state,ensure_ascii=False)).replace('__SMARTSERVICE_VERIFICATION__',json.dumps(verification,ensure_ascii=False))
 (site/'preview-fixture.js').write_text(runtime)
 p=site/'admin.html';html=p.read_text()
-html=html.replace('<script src="./sync.js?v=3.1.2"></script>','<script src="./preview-fixture.js"></script>\n  <script src="./sync.js?v=3.1.2"></script>',1)
+html, replacements = re.subn(r'<script src="\./sync\.js\?v=[0-9.]+"></script>',
+                            lambda m: '<script src="./preview-fixture.js"></script>\n  ' + m.group(0), html, count=1)
+assert replacements == 1, "Preview fixture must precede sync client"
 html=html.replace('<title>SMART SERVICE','<title>DESIGN PREVIEW — SMART SERVICE',1)
 html=html.replace("dashboardPreference() || 'dark'","dashboardPreference() || 'light'",1)
 # An explicit theme link opens the isolated preview in the requested mode.

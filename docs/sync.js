@@ -250,11 +250,22 @@
     },
 
     async fetchApi(path, options = {}, _retried = false) {
-      if (!apiUrl) {
+
+      const isAdminReq = String(path || '').startsWith('/admin') || _isAdminContext();
+      const method = String(options.method || 'GET').toUpperCase();
+      const route = String(path || '');
+      const mayRetry = !_retried && ['GET', 'HEAD'].includes(method) &&
+        !route.startsWith('/webhook/') && !route.startsWith('/api/v1/webhook/');
+      // Session/initData and authorization headers never follow public tunnel discovery.
+      const requestHeaders = options.headers || {};
+      const hasCustomerCredential = route === '/api/public/session' || !!_sessionToken ||
+        !!(requestHeaders.Authorization || requestHeaders.authorization || requestHeaders['X-Session-Token']);
+      const customerOrigin = hasCustomerCredential && !isAdminReq
+        ? (_isLocalDevOrigin(window.location.origin) ? window.location.origin : 'https://smartservicesbot.pages.dev') : '';
+      if (!apiUrl && !customerOrigin) {
         await this.autoDiscoverApi();
       }
-      if (!apiUrl) throw new Error('No API configured');
-      const isAdminReq = String(path || '').startsWith('/admin') || _isAdminContext();
+      if (!apiUrl && !customerOrigin) throw new Error('No API configured');
       if (isAdminReq && (!_adminOrigin || apiUrl !== _adminOrigin)) throw new Error('Unsafe admin API origin');
       const buildHeaders = () => {
         const hdrs = {
@@ -271,15 +282,15 @@
       };
       const timeoutMs = Number(options.timeoutMs) || ((options.method && String(options.method).toUpperCase() === 'POST') ? 22000 : 10000);
       const doReq = async () => {
-        const url = `${apiUrl}${path.startsWith('/') ? path : '/' + path}`;
+        const url = `${customerOrigin || apiUrl}${path.startsWith('/') ? path : '/' + path}`;
         const ctrl = (!options.signal && typeof AbortController !== 'undefined') ? new AbortController() : null;
         const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
         try {
           const reqOpts = { ...options, headers: buildHeaders() };
           delete reqOpts.timeoutMs;
           if (ctrl) reqOpts.signal = ctrl.signal;
-          if (isAdminReq) {
-            if (new URL(url).origin !== _adminOrigin) throw new Error('Unsafe admin request');
+          if (isAdminReq || customerOrigin) {
+            if (new URL(url).origin !== (customerOrigin || _adminOrigin)) throw new Error('Unsafe authenticated request');
             reqOpts.redirect = 'error';
           }
           return await fetch(url, reqOpts);
@@ -289,13 +300,13 @@
       };
       try {
         const res = await doReq();
-        if (!res.ok && !_retried && [404, 502, 503, 521, 530].includes(res.status)) {
+        if (!res.ok && mayRetry && !customerOrigin && [404, 502, 503, 521, 530].includes(res.status)) {
           const fresh = await this.autoDiscoverApi('skip_current');
           if (fresh) return this.fetchApi(path, options, true);
         }
         return res;
       } catch (err) {
-        if (!_retried) {
+        if (mayRetry && !customerOrigin) {
           const fresh = await this.autoDiscoverApi('skip_current');
           if (fresh) return this.fetchApi(path, options, true);
         }

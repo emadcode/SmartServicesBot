@@ -18,6 +18,13 @@ jobs:
           node-version: '20'
       - name: Scan tracked files without exposing secrets
         run: python scripts/check_secrets.py
+      - name: Check production dependency advisories and runtime
+        run: |
+          python scripts/check_dependency_advisories.py
+          python -m pip install --no-cache-dir -c requirements-production.txt requests Pillow
+          python -c "import PIL; assert int(PIL.__version__.split('.')[0]) >= 13"
+      - name: Test newly identified vulnerabilities in isolated fixtures
+        run: python -m unittest discover -s tests -p test_security_regression_dec31.py -v
       - name: Compile and test least privilege and safe evidence processing
         run: |
           python -m py_compile bot.py smart_core/access_security.py smart_core/storage.py
@@ -34,6 +41,7 @@ jobs:
       - name: Verify external catalogue UI rendering and actions (simulated DOM)
         run: |
           npm install --prefix "$RUNNER_TEMP/provider-dom" --no-audit --no-fund jsdom@26.1.0
+          NODE_PATH="$RUNNER_TEMP/provider-dom/node_modules" node tests/web_security_regression.cjs
           NODE_PATH="$RUNNER_TEMP/provider-dom/node_modules" node tests/provider_catalog_ui.cjs
           python scripts/build_dashboard_preview.py "$RUNNER_TEMP/performance-preview"
           NODE_PATH="$RUNNER_TEMP/provider-dom/node_modules" node tests/admin_deferred_ui.cjs "$RUNNER_TEMP/performance-preview/site"

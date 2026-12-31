@@ -12,6 +12,7 @@ All credentials are read strictly from server environment variables:
 import hashlib
 import hmac
 import os
+import re
 import sqlite3
 import threading
 import time
@@ -182,15 +183,15 @@ def is_webhook_tx_processed(db_path: str, tx_id: str) -> bool:
             conn.close()
 
 
-def record_webhook_tx(db_path: str, tx_id: str, order_id: str, status: str, amount_cents: int = 0) -> None:
+def record_webhook_tx(db_path: str, tx_id: str, order_id: str, status: str, amount_cents: int = 0) -> bool:
     tid = str(tx_id or "").strip()
     if not tid or not db_path:
-        return
+        return False
     init_paymob_db(db_path)
     with _PAYMOB_DB_LOCK:
         conn = sqlite3.connect(db_path, timeout=10)
         try:
-            conn.execute(
+            result = conn.execute(
                 """
                 INSERT OR IGNORE INTO paymob_webhook_events
                     (transaction_id, order_id, status, amount_cents, processed_at)
@@ -199,6 +200,7 @@ def record_webhook_tx(db_path: str, tx_id: str, order_id: str, status: str, amou
                 (tid, str(order_id), str(status), int(amount_cents or 0), int(time.time())),
             )
             conn.commit()
+            return result.rowcount == 1
         finally:
             conn.close()
 
@@ -229,7 +231,7 @@ def verify_paymob_hmac(tx_obj: dict, received_hmac: str, hmac_secret: str = None
     """Constant-time verification of Paymob webhook HMAC-SHA512 signature."""
     secret = get_paymob_config()["hmac_secret"] if hmac_secret is None else str(hmac_secret or "").strip()
     recv = str(received_hmac or "").strip().lower()
-    if not secret or not recv or len(recv) != 128:
+    if not secret or not re.fullmatch(r"[0-9a-f]{128}", recv):
         return False
     expected = compute_paymob_hmac(tx_obj, secret)
     if not expected:
@@ -367,7 +369,10 @@ def extract_paymob_webhook_fields(payload: dict) -> dict:
         "paymob_order_id": str(order_node.get("id") or "").strip(),
         "merchant_order_id": str(order_node.get("merchant_order_id") or obj.get("merchant_order_id") or "").strip(),
         "amount_cents": int(obj.get("amount_cents") or 0),
-        "currency": str(obj.get("currency") or "EGP").upper(),
+        "currency": str(obj.get("currency") or "").upper(),
+        "is_refunded": str(obj.get("is_refunded")).lower() == "true",
+        "is_voided": str(obj.get("is_voided")).lower() == "true",
+        "auth_only": str(obj.get("is_auth")).lower() == "true" and str(obj.get("is_capture")).lower() != "true",
         "success": bool(obj.get("success") is True or str(obj.get("success")).lower() == "true"),
         "pending": bool(obj.get("pending") is True or str(obj.get("pending")).lower() == "true"),
         "error_occured": bool(obj.get("error_occured") is True or str(obj.get("error_occured")).lower() == "true"),

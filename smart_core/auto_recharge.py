@@ -541,7 +541,8 @@ def compute_image_dhash(image_bytes: bytes) -> str:
     try:
         import io
         from PIL import Image
-        with Image.open(io.BytesIO(image_bytes)) as im:
+        from smart_core.media_security import open_safe_raster
+        with open_safe_raster(image_bytes) as im:
             im = im.convert("L").resize((9, 8))
             pixels = list(im.get_flattened_data() if hasattr(im, "get_flattened_data") else im.getdata())
         bits = 0
