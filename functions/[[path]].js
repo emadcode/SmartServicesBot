@@ -126,7 +126,7 @@ async function fetchJsonTimed(url, headers = {}, timeoutMs = 4500) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const r = await fetch(url, { headers, signal: ctrl.signal, cf: { cacheTtl: 0, cacheEverything: false } });
+    const r = await fetch(url, { headers, signal: ctrl.signal, redirect:'manual', cf: { cacheTtl: 0, cacheEverything: false } });
     if (!r.ok) return null;
     return await r.json();
   } catch (e) {
@@ -142,7 +142,7 @@ async function probeHealth(origin, timeoutMs = 4000, configured = false) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const r = await fetch(`${clean}/health`, { signal: ctrl.signal, redirect:'error', cf: { cacheTtl: 0, cacheEverything: false } });
+    const r = await fetch(`${clean}/health`, { signal: ctrl.signal, redirect:'manual', cf: { cacheTtl: 0, cacheEverything: false } });
     if (!r.ok) return '';
     const ct = (r.headers.get('content-type') || '').toLowerCase();
     if (!ct.includes('application/json')) return '';

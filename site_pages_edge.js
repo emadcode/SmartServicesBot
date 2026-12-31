@@ -70,7 +70,7 @@ async function fetchJsonTimed(url, headers = {}, timeoutMs = 4000) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const r = await fetch(url, { headers, signal: ctrl.signal, redirect:'error', cf: { cacheTtl: 0, cacheEverything: false } });
+    const r = await fetch(url, { headers, signal: ctrl.signal, redirect:'manual', cf: { cacheTtl: 0, cacheEverything: false } });
     if (!r.ok) return null;
     return await r.json();
   } catch (e) {

@@ -100,9 +100,16 @@ async function proxyRetry() {
   assert.equal(normalizeBackendOrigin('https://test.trycloudflare.com'),'https://test.trycloudflare.com');
   assert.equal(normalizeBackendOrigin('https://fixture.example',true),'https://fixture.example');
   for(const origin of ['https://127.0.0.1','https://test.trycloudflare.com/path','https://test.trycloudflare.com@evil.invalid','https://evil.invalid','https://test.trycloudflare.com?x=1'])assert.equal(normalizeBackendOrigin(origin),'');
+  // Cloudflare compatibility dates before 2026-12-22 reject redirect:error.
+  // Manual mode plus the existing response.ok check rejects redirect hops.
+  for (const file of ['functions/[[path]].js','functions/p/[id].js','site_pages_edge.js']) {
+    const source=fs.readFileSync(file,'utf8');
+    assert(!source.includes("redirect:'error'"),file);
+    assert.match(source,/redirect:'manual'/);
+  }
   const old=global.fetch;let actions=0;
   global.fetch=async(url,opts)=>{
-    if(String(url).endsWith('/health')) return Response.json({bot:'SmartServicesBot'});
+    if(String(url).endsWith('/health')) {assert.equal(opts.redirect,'manual'); return Response.json({bot:'SmartServicesBot'});}
     actions++;
     throw Error('synthetic response loss');
   };
@@ -122,6 +129,17 @@ async function proxyRetry() {
     response=await mod.onRequest({request:new Request(origin+'/admin/api/state',{headers:{Origin:'https://evil.invalid'}}),env:{PRODUCTION_API_URL:'https://fixture.example'}});
     assert.equal(response.headers.get('Access-Control-Allow-Origin'),null);
     assert.equal(response.headers.get('Access-Control-Allow-Credentials'),null);
+    const isolated=await import('data:text/javascript;base64,'+Buffer.from(edge).toString('base64')+'#redirect-fixture');
+    global.fetch=async(url,opts)=>{
+      assert.equal(opts.redirect,'manual');
+      if(String(url)==='https://fixture.example/health') return new Response(null,{status:302,headers:{Location:'https://evil.invalid/health'}});
+      assert(!String(url).startsWith('https://evil.invalid'));
+      return new Response(null,{status:404});
+    };
+    response=await isolated.onRequest({request:new Request(origin+'/api/proxy-status'),env:{PRODUCTION_API_URL:'https://fixture.example'}});
+    assert.equal(response.status,503);
+    assert.equal((await response.json()).healthy,false);
+    console.log('PASS: proxy rejects redirects with older Workers compatibility; no redirect target contacted');
     console.log('PASS: proxy does not replay POST or legacy GET webhook, limits bodies, strips unsafe CORS');
   }finally {global.fetch=old}
 }
