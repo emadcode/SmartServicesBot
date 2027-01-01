@@ -6,7 +6,7 @@ const ctx=vm.createContext({});vm.runInContext(take('function _catLucideIcon','f
 function art(c,list){return ctx.categoryArtwork(c,list)}
 const courses='🎓 الكورسات والتعليم',vpn='🛡️ خدمات VPN وحماية';
 assert.match(art(courses,[{cat_label:courses,name:'edX course'}]),/data-art="education"/);
-assert.match(art(courses,[{cat_label:courses,name:'edX course'}]),/\/logos\/edx_mark.png/);
+assert.doesNotMatch(art(courses,[{cat_label:courses,name:'edX course'}]),/cat-brand-mark|<img|\/logos\//);
 assert.doesNotMatch(art(courses,[{cat_label:vpn,name:'edX course'}]),/cat-brand-mark/);
 assert.match(art('Entertainment',[]),/data-art="entertainment"/);
 assert.match(art('AI tools',[]),/data-art="ai"/);
@@ -17,13 +17,18 @@ assert.match(art('الإنتاجية والحسابات',[]),/data-art="producti
 assert.match(art('ALL',[]),/data-art="all"/);
 assert.match(art('unmapped <script>alert(1)</script>',[]),/data-art="other"/);
 assert.doesNotMatch(art('unmapped <img src=x onerror=alert(1)>',[{cat_label:'unmapped <img src=x onerror=alert(1)>',name:'<script>alert(1)</script>'}]),/<script|onerror=alert/);
-const logoNames=Array.from(take('const CATEGORY_LOGOS=','function categoryArtwork').matchAll(/,'([a-z0-9]+)'\]/g),m=>m[1]);
-assert(logoNames.length>20);for(const n of logoNames)assert(fs.existsSync(path.join(__dirname,'../docs/logos',n+'_mark.png')),n);
+for(const cat of ['ALL',courses,vpn,'AI tools','البرمجة','التصميم','الإنتاجية والحسابات','Entertainment','other']){
+ const x=art(cat,[{cat_label:cat,name:'Zoom Canva ChatGPT Netflix'}]);
+ assert.match(x,/<svg class="cat-art-svg"/);
+ assert.doesNotMatch(x,/cat-brand-mark|<img|\/logos\//);
+}
 assert.match(html,/\.cat-cards-grid \{display:flex;[^}]*overflow-x:auto/);
 assert.match(html,/vGrid\.innerHTML = cats\.map/);
 assert.match(html,/vGrid\.scrollLeft=previousScroll/);
 assert.match(html,/body\.user-light-mode \.cat-card-art/);
 assert.match(html,/role="group" aria-label="فئات الخدمات"/);
 assert.match(html,/aria-pressed="\$\{c === CURRENT_CAT\}" class="cat-card/);
-assert.match(html,/categoryArtwork\(c,STORE.services\)/);
-console.log('Category illustrations, local matched brand assets, responsive shelf and light-mode assertions passed.');
+assert.match(html,/categoryArtwork\(c\)/);
+assert.match(html,/aria-controls="visualCatsGrid" aria-expanded="false"/);
+assert.match(html,/toggleMarketCategories\(this\)/);
+console.log('Semantic category illustrations, vendor independence, expanded navigation and light-mode assertions passed.');
