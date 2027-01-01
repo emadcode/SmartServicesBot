@@ -1001,7 +1001,7 @@ body.card-rounded_3d .p-card{border-radius:14px;}
 <link rel="stylesheet" href="/assets/product-worlds-gallery.css?v=20270101-g3">
 <link rel="stylesheet" href="/assets/product-worlds-detail.css?v=20270101-p1">
 <link rel="stylesheet" href="/assets/product-worlds-grid.css?v=20270101-deck2">
-<link rel="stylesheet" href="/assets/storefront-actions.css?v=20270101-production-originals">
+<link rel="stylesheet" href="/assets/storefront-actions.css?v=20270101-story2">
 </head>
 <body class="layout-bento_showcase">
 
@@ -1542,7 +1542,7 @@ body.card-rounded_3d .p-card{border-radius:14px;}
 <script src="/assets/product-worlds.js?v=20270101-production-originals"></script>
 <script src="/assets/compact-showcase.js?v=20270101-production-originals"></script>
 <script src="/assets/product-worlds-library.js?v=20270101-deck2"></script>
-<script src="/assets/product-worlds-gallery.js?v=20270101-chat-video1"></script>
+<script src="/assets/product-worlds-gallery.js?v=20270101-story1"></script>
 <script src="/assets/product-worlds-detail.js?v=20270101-chat-video1"></script>
 <script>
 const DEFAULT_NEWS = [];
@@ -2989,7 +2989,7 @@ function renderServices() {
           </div>
           <div class="p-btns">
             <div class="ss-buy-group"><select class="deck-card-qty" aria-label="${en?'Quantity':'الكمية'}" onclick="event.stopPropagation()" ${!avail?'disabled':''}>${Array.from({length:Math.max(1,Math.min(10, Number.isFinite(Number(s.stock))&&s.stock!=null?Math.floor(Number(s.stock)):10))},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join('')}</select>
-            <button class="btn p-cart-add" ${!avail ? 'disabled' : ''} onclick="addToCart(${inlineJsArg(s.id)}, event, this.parentElement.querySelector('.deck-card-qty')?.value)" aria-label="${en ? 'Add to Cart' : 'أضف للسلة'}"><svg class="ss-action-icon ss-cart-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 4h2l2.2 11h10.9l2-7H6.2"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/><path d="M14 3v6m-3-3h6"/></svg><svg class="ss-action-icon ss-added-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 12 4 4 10-10"/></svg><span class="p-cart-label">${en ? 'Add to Cart' : 'أضف للسلة'}</span></button></div>
+            <button class="btn p-cart-add" ${!avail ? 'disabled' : ''} onclick="addToCart(${inlineJsArg(s.id)}, event, this.parentElement.querySelector('.deck-card-qty')?.value)" aria-label="${en ? 'Add to Cart' : 'أضف للسلة'}"><svg class="ss-action-icon ss-cart-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 4h2l2.2 11h10.9l2-7H6.2"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/><path d="M14 3v6m-3-3h6"/></svg><svg class="ss-action-icon ss-added-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 12 4 4 10-10"/></svg><span class="p-cart-label">${en ? 'Add to Cart' : 'أضف للسلة'}</span><span class="ss-mobile-add" aria-hidden="true">${en ? 'Add' : 'أضف'}</span></button></div>
             <button class="btn btn-ghost ss-detail-action" onclick="event.stopPropagation(); openSrvModal(${inlineJsArg(s.id)})" title="${en?'Details':'التفاصيل'}"><svg class="ss-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg><span>${en ? 'Details' : 'التفاصيل'}</span></button>
           </div>
           <details class="p-more" onclick="event.stopPropagation()">
