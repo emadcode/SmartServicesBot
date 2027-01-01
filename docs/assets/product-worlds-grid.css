@@ -39,8 +39,17 @@
  max-width:100%;max-height:100%;object-fit:contain!important;object-position:center!important;
  border-radius:0;filter:none!important;
 }
+/* Publisher frames already carry their brand title. Option B: keep a tiny
+   physical top-left badge, clear of the center label in both RTL and LTR.
+   The earlier global reference rules use !important and must be reset here. */
 #storeHomeWrap #servicesGrid .p-card .service-motion-art.reference-ready .service-brand-mark{
- max-width:30px;max-height:30px;inset-inline-start:5px;top:5px;padding:2px;background:white;border-radius:5px;
+ position:absolute!important;inset:3px auto auto 3px!important;
+ width:clamp(12px,14cqw,24px)!important;height:clamp(12px,14cqw,24px)!important;
+ min-width:0!important;min-height:0!important;max-width:24px!important;max-height:24px!important;
+ box-sizing:border-box!important;margin:0!important;padding:2px!important;
+ display:block;object-fit:contain!important;object-position:center!important;
+ border:0;border-radius:4px;background:#fff;box-shadow:0 1px 3px #0002;
+ transform:none!important;z-index:2;
 }
 #storeHomeWrap #servicesGrid .p-card .functional-illustration .service-shape{display:block;width:100%;height:100%;object-fit:contain}
 #storeHomeWrap #servicesGrid .p-card .p-body{

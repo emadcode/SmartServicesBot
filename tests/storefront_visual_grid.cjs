@@ -31,6 +31,7 @@ const sizes=[320,360,390,430,768,1024,1366];
     return results.filter(x=>!x.loaded||x.policy!=='contain'||!x.src?.startsWith('/assets/service-reference/frames/'));
    });
    assert.deepEqual(imageAudit,[],width+' '+lang+' '+mode+' service image audit '+JSON.stringify(imageAudit.slice(0,5)));
+   await page.waitForFunction(n=>document.querySelectorAll('#servicesGrid .p-card .service-motion-art.reference-ready').length===n,fixture.services.length);
    const inspect=()=>page.evaluate(()=>{
     const grid=document.getElementById('servicesGrid'),bad=[],tol=2;
     const rect=e=>e.getBoundingClientRect();
@@ -42,6 +43,15 @@ const sizes=[320,360,390,430,768,1024,1366];
      if(!parts.every(p=>within(p,box)))bad.push(id+': section outside card');
      for(let a=0;a<parts.length;a++)for(let b=a+1;b<parts.length;b++)if(overlap(parts[a],parts[b]))bad.push(id+': overlapping sections');
      const media=rect(card.querySelector('.p-media'));if(Math.abs(media.width/media.height-16/9)>.07)bad.push(id+': media ratio');
+     const art=card.querySelector('.service-motion-art.reference-ready'),brand=art?.querySelector('.service-brand-mark');
+     if(art&&brand){
+      const a=rect(art),b=rect(brand),title=rect(card.querySelector('.p-title'));
+      // Both directions use the same physical corner: the baked brand label
+      // sits in the middle of the frame (not in its upper-left corner).
+      if(!within(b,a)||b.width<11||b.height<11||b.width>24.5||b.height>24.5||
+        Math.abs(b.left-a.left-3)>2||Math.abs(b.top-a.top-3)>2||
+        b.bottom>a.top+a.height*.4||overlap(b,title))bad.push(id+': misplaced brand corner');
+     }else bad.push(id+': missing publisher brand mark');
      const btns=[...card.querySelectorAll('.p-btns button,.p-more summary')].map(rect);
      if(!btns.every(p=>p.width>=43.5&&p.height>=43.5&&within(p,box)))bad.push(id+': touch target outside card');
      for(let a=0;a<btns.length;a++)for(let b=a+1;b<btns.length;b++)if(overlap(btns[a],btns[b]))bad.push(id+': overlapping controls');
@@ -81,5 +91,5 @@ const sizes=[320,360,390,430,768,1024,1366];
    console.log('Visual Grid geometry:',label,'PASS',standard.count+' cards');
   }
  } finally {await browser.close();}
- console.log('Visual Grid isolated fixture:',checks+' responsive RTL/LTR theme cases; all catalogue products, card sizing, media framing, price/control placement, 44px targets and product menus.');
+ console.log('Visual Grid isolated fixture:',checks+' responsive RTL/LTR theme cases; all catalogue products, card sizing, media framing, corner logo placement, price/control placement, 44px targets and product menus.');
 })().catch(e=>{console.error(e);process.exitCode=1});
