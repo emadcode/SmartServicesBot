@@ -31,7 +31,7 @@ w.document.querySelector('.demo-tab[data-key="canva"]').click();
 assert.match(w.document.querySelector('.demo-price').textContent,/25 EGP/);
 w.document.querySelector('.demo-cta').click();assert.deepEqual(opened,['2']);
 assert.equal(w.document.querySelector('.demo-video').dataset.clip,'canva');
-assert.match(html,/products-grid list-view" id="servicesGrid"/);assert.match(html,/ss_library_view/);assert.match(css,/grid-template-areas:"media" "tabs" "progress" "info"/);assert.match(css,/prefers-reduced-motion/);
+assert.match(html,/products-grid" id="servicesGrid"/);assert.match(html,/ss_visual_grid_view_v1/);assert.match(css,/grid-template-areas:"media" "tabs" "progress" "info"/);assert.match(css,/prefers-reduced-motion/);
 assert.match(html,/addToCart\(\$\{inlineJsArg\(s.id\)\}/);assert.match(html,/openSrvModal\(\$\{inlineJsArg\(s.id\)\}/);
 console.log('Subscription Cinema: real category collections, semantic actions, language reset, no-media-on-load, genuine price, catalogue default, and responsive CSS contracts passed.');
 dom.window.close();

@@ -2,7 +2,7 @@ name: SmartServices isolated Product Worlds preview
 on:
   push:
     branches: ["feature/storefront-shopping-ux"]
-    paths: ["docs/index.html", "docs/assets/product-worlds*", "docs/assets/product-worlds/**", "docs/assets/service-art/**", "docs/assets/service-reference/**", "docs/assets/service-demos/**", "docs/assets/compact-showcase.js", "docs/assets/vendor/lucide-0.468.0.min.js", "scripts/build_storefront_worlds_preview.py", "design-previews/storefront-concepts.html", ".github/workflows/storefront-worlds-preview.yml"]
+    paths: ["docs/index.html", "docs/assets/product-worlds*", "docs/assets/product-worlds/**", "docs/assets/service-art/**", "docs/assets/service-reference/**", "docs/assets/service-demos/**", "docs/assets/compact-showcase.js", "docs/assets/vendor/lucide-0.468.0.min.js", "scripts/build_storefront_worlds_preview.py", "design-previews/storefront-concepts.html", "tests/storefront_*.cjs", ".github/workflows/storefront-worlds-preview.yml"]
 permissions:
   contents: read
 concurrency:
