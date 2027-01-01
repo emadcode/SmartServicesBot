@@ -17,8 +17,8 @@ body.user-light-mode{
 .ss-action-icon{display:inline-block;width:18px;height:18px;flex:0 0 18px;vertical-align:middle;pointer-events:none}
 .ss-added-icon{display:none}
 html[dir=rtl] .ss-forward{transform:rotate(180deg)}
-#storeHomeWrap #servicesGrid .p-card .p-btns{display:grid!important;grid-template-columns:minmax(0,1.75fr) minmax(64px,.9fr);align-items:stretch;gap:6px}
-#storeHomeWrap #servicesGrid .p-card .ss-buy-group{display:grid;grid-template-columns:44px minmax(0,1fr);min-width:0;align-items:stretch;border:1px solid var(--ss-action-line);border-radius:var(--ss-action-radius);overflow:visible;background:var(--ss-action-surface)}
+#storeHomeWrap #servicesGrid:is(.list-view,:not(.list-view)) .p-card .p-btns{display:grid!important;grid-template-columns:minmax(90px,1.75fr) minmax(64px,.9fr);align-items:stretch;gap:6px}
+#storeHomeWrap #servicesGrid .p-card .ss-buy-group{display:grid;grid-template-columns:44px minmax(44px,1fr);min-width:90px;align-items:stretch;border:1px solid var(--ss-action-line);border-radius:var(--ss-action-radius);overflow:visible;background:var(--ss-action-surface)}
 #storeHomeWrap #servicesGrid .p-card .ss-buy-group .deck-card-qty{min-height:44px;width:44px;min-width:44px;height:100%;border:0;border-inline-end:1px solid var(--ss-action-line);border-radius:var(--ss-action-radius) 0 0 var(--ss-action-radius);background:var(--ss-action-surface);color:var(--ss-action-text);font-size:12px;font-weight:700;padding:0 4px;cursor:pointer}
 html[dir=rtl] #storeHomeWrap #servicesGrid .p-card .ss-buy-group .deck-card-qty{border-radius:0 var(--ss-action-radius) var(--ss-action-radius) 0}
 #storeHomeWrap #servicesGrid .p-card .ss-buy-group .p-cart-add{
@@ -72,7 +72,7 @@ body :is(#storeHomeWrap,#productDetailPage,#cartDrawerOverlay,#checkoutModalOver
  body .navbar .nav-actions :is(#navSearchBtn,#mobileMenuBtn):hover{background:#293b50}
 }
 @media(max-width:359px){
- #storeHomeWrap #servicesGrid .p-card .p-btns{grid-template-columns:minmax(0,1fr) 64px;gap:4px}
+ #storeHomeWrap #servicesGrid:is(.list-view,:not(.list-view)) .p-card .p-btns{grid-template-columns:minmax(90px,1fr) 64px;gap:4px}
  #storeHomeWrap #servicesGrid .p-card .p-cart-add{gap:3px;font-size:10.5px}
  #storeHomeWrap #servicesGrid .p-card .ss-detail-action{gap:2px}
 }
