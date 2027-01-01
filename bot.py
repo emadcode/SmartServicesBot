@@ -25,6 +25,7 @@ from smart_core.media_security import open_safe_raster
 from smart_core.access_security import (SlidingRateLimit, client_ip, staff_route_allowed, staff_state,
                                         private_telegram_actor, consume_wallet_confirmation, finite_cent_amount, safe_activity_label)
 from smart_core import provider_catalog
+from smart_core.welcome_rich import send_native_welcome
 from smart_core.text_utils import (
     ARABIC_DIGITS_TRANS,
     BLOCKED_WALLET_HINTS,
@@ -19884,6 +19885,7 @@ def get_service_icon(name):
 WELCOME_BANNER_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets', 'welcome_banner.jpg')
 START_PHOTO = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'docs', 'assets', 'smartservice-start.png')
 START_PHOTO_URL = 'https://smartservicesbot.pages.dev/assets/smartservice-start.png'
+WELCOME_V2_BANNER_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'docs', 'assets')
 
 LANGS = {
     'ar': {
@@ -19970,7 +19972,7 @@ def welcome_inline_markup(lang='ar', user_id=None):
         mk.row(mk_inline_btn("🌐 BUY ON WEBSITE", 'menu_website', style=main, **web_btn_kw))
         mk.row(mk_inline_btn("🛍️ SHOP", 'menu_services', style=secondary, callback_data="view_services"))
         mk.row(
-            mk_inline_btn("💲 Wallet", 'menu_topup', style=main, callback_data="start_recharge"),
+            mk_inline_btn("💲 Wallet", 'menu_topup', style=secondary, callback_data="start_recharge"),
             mk_inline_btn("🎁 Freebies", 'menu_more', style=main, callback_data="ref_menu"),
             mk_inline_btn("👤 Profile", 'menu_account', style=secondary, callback_data="my_account_cb"),
         )
@@ -19984,7 +19986,7 @@ def welcome_inline_markup(lang='ar', user_id=None):
         mk.row(mk_inline_btn("🌐 الشراء من الموقع", 'menu_website', style=main, **web_btn_kw))
         mk.row(mk_inline_btn("🛍️ المتجر والخدمات", 'menu_services', style=secondary, callback_data="view_services"))
         mk.row(
-            mk_inline_btn("💲 المحفظة", 'menu_topup', style=main, callback_data="start_recharge"),
+            mk_inline_btn("💲 المحفظة", 'menu_topup', style=secondary, callback_data="start_recharge"),
             mk_inline_btn("🎁 الهدايا", 'menu_more', style=main, callback_data="ref_menu"),
             mk_inline_btn("👤 حسابي", 'menu_account', style=secondary, callback_data="my_account_cb"),
         )
@@ -20150,6 +20152,7 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
     frame_cfg = BOT_CARD_FRAMES.get(st_cfg.get("bot_card_frame") or "clean_glass", BOT_CARD_FRAMES["clean_glass"])
     store_title = safe_html(_get_store_name())
     custom_welcome = str(st_cfg.get("welcome_custom_text") or "").strip()
+    native_profile = None
     if custom_welcome:
         body_txt = safe_html(custom_welcome).replace("{bal}", f"<code>{safe_html(bal_disp)}</code>")
         if "{bal}" not in custom_welcome:
@@ -20186,6 +20189,9 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
             tier_lbl = "⭐ Pro"
         else:
             tier_lbl = "🌱 Starter"
+        native_profile = dict(lang=lang, first_name=raw_first or raw_uname or ("Friend" if lang == "en" else "صديقنا"),
+                              username=uname_disp, user_id=uid_str, membership=tier_lbl,
+                              balance=bal_disp, total_spent=spent_disp)
         if lang == 'en':
             caption = (
                 f"Welcome, <b>{first_nm}</b>\n\n"
@@ -20233,6 +20239,7 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
                     )
                     if str(_bs_rendered.get("text") or "").strip():
                         caption = _bs_rendered["text"][:1000]
+                        native_profile = None  # Preserve an explicitly published Studio template.
             except Exception:
                 pass
     count = _registered_customers() if st_cfg["show_customer_count"] else None
@@ -20241,6 +20248,30 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
         caption += f"\n👥 {label}  ·  <b>{count:,}</b>"
     inline_mk = welcome_inline_markup(lang, user_id=chat_id)
     eff_kw = _effect_kwargs_for(chat_id, st_cfg.get("welcome_effect", "celebrate"))
+
+    custom_banner_url = STICKERS.get('welcome_banner_url') or ''
+    use_original = custom_banner_url.partition('?')[0] == START_PHOTO_URL
+    default_banner = use_original or not (custom_banner_url or STICKERS.get('welcome_banner_id') or os.path.exists(CUSTOM_WELCOME_BANNER_PATH))
+    v2_banner = os.path.join(WELCOME_V2_BANNER_DIR, "welcome-v2.jpg")
+    # Explicit owner-uploaded images and custom Studio text keep their existing behavior.
+    if native_profile is not None and not (edit_msg is not None and getattr(edit_msg, 'photo', None)):
+        native_profile["count"] = count
+        native_path = None
+        native_source = None
+        if default_banner:
+            native_path = v2_banner if os.path.isfile(v2_banner) else START_PHOTO
+        elif os.path.isfile(CUSTOM_WELCOME_BANNER_PATH):
+            native_path = CUSTOM_WELCOME_BANNER_PATH
+        else:
+            native_source = custom_banner_url or STICKERS.get('welcome_banner_id')
+        try:
+            if send_native_welcome(BOT_TOKEN, chat_id, native_profile, inline_mk,
+                                   banner_path=native_path, photo_source=native_source,
+                                   edit_message_id=getattr(edit_msg, "message_id", None),
+                                   message_effect_id=eff_kw.get("message_effect_id")):
+                return
+        except Exception as exc:
+            logger.warning("Native welcome presentation unavailable: %s", type(exc).__name__)
 
     if edit_msg is not None:
         try:
@@ -20252,11 +20283,9 @@ def send_welcome_card(chat_id, bal, lang='ar', edit_msg=None):
         except Exception:
             pass
 
-    custom_banner_url = STICKERS.get('welcome_banner_url') or ''
-    use_original = custom_banner_url.partition('?')[0] == START_PHOTO_URL
-    if use_original or not (custom_banner_url or STICKERS.get('welcome_banner_id') or os.path.exists(CUSTOM_WELCOME_BANNER_PATH)):
+    if default_banner:
         try:
-            with open(START_PHOTO, 'rb') as photo:
+            with open(v2_banner if os.path.isfile(v2_banner) else START_PHOTO, 'rb') as photo:
                 bot.send_photo(chat_id, photo, caption=caption, reply_markup=inline_mk, parse_mode="HTML", **eff_kw)
             return
         except Exception as exc:
