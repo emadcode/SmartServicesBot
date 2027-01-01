@@ -20,6 +20,28 @@ const sizes=[320,360,390,430,768,1024,1366];
    await page.goto(origin+'/?mode='+mode,{waitUntil:'domcontentloaded'});
    await page.waitForFunction(n=>document.querySelectorAll('#servicesGrid .p-card[data-service-id]').length===n,fixture.services.length,{timeout:45000});
    await page.evaluate(()=>document.fonts.ready);
+   // Motion Deck geometry: actual 16:9 active stage, below-stage persistent
+   // chapters, independent product details and no extra autoplay videos.
+   const deck=await page.evaluate(()=>{
+     const panel=document.querySelector('.motion-deck'),stage=panel?.querySelector('.deck-stage'),
+       screen=stage?.querySelector('.gallery-screen'),info=stage?.querySelector('.gallery-info'),
+       rail=panel?.querySelector('.deck-chapters'),tabs=[...(rail?.querySelectorAll('.gallery-tab')||[])];
+     if(!screen||!info||!rail)return null;
+     const rect=e=>e.getBoundingClientRect(),a=rect(screen),b=rect(info),c=rect(rail);
+     return {count:panel.querySelectorAll('.gallery-cell').length,ratio:a.width/a.height,
+       videos:panel.querySelectorAll('video').length,selected:tabs.filter(t=>t.getAttribute('aria-current')==='true').length,
+       targets:tabs.every(t=>rect(t).width>=44&&rect(t).height>=44),overlap:Math.min(a.right,b.right)-Math.max(a.left,b.left)>2&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>2,
+       railBelow:c.top>=rect(stage).bottom-2,clip:panel.scrollWidth-panel.clientWidth,
+       chapters:tabs.length};
+   });
+   assert(deck&&deck.count===1&&deck.videos<=1&&Math.abs(deck.ratio-16/9)<.05&&deck.selected===1&&deck.targets&&!deck.overlap&&deck.railBelow&&deck.clip<=2&&deck.chapters>1, 'Motion Deck geometry '+width+' '+lang+' '+mode+' '+JSON.stringify(deck));
+   if(width===390&&lang==='ar'&&mode==='dark'){
+     const chapter=page.locator('.motion-deck .gallery-tab').nth(1);
+     await chapter.click();
+     assert.equal(await chapter.getAttribute('aria-current'),'true');
+     assert.equal(await page.locator('.motion-deck .gallery-cell').count(),1);
+     assert.equal(await page.locator('.motion-deck video[src]').count(),0);
+   }
    // Every current catalogue card must display a real, locally stored publisher reference.
    const imageAudit=await page.evaluate(async()=>{
     const cards=[...document.querySelectorAll('#servicesGrid .p-card[data-service-id]')];
