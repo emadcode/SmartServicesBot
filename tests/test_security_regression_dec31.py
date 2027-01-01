@@ -80,11 +80,33 @@ class BotAccessTests(unittest.TestCase):
             get_user_lang_curr=lambda _:("en","EGP"),get_provider_base_url=lambda:"https://fixture.invalid",
             get_api_headers=lambda:{},_extract_order_fields=lambda _:("completed","owned-delivery","provider"),
             _save_user_orders=Mock(),_build_order_receipt_html=lambda o,**k:o["delivery"],
-            ADMIN_USERNAME="fixture",InlineKeyboardMarkup=Mock(),InlineKeyboardButton=Mock(),logger=Mock())
+            ADMIN_USERNAME="fixture",InlineKeyboardMarkup=Mock(),InlineKeyboardButton=Mock(),logger=Mock(),
+            _award_referral_on_first_order=Mock())
+        isolated("_referral_pending_status",scope)
         isolated("fetch_order_delivery_cb",scope)(call("fetch_order_owned/id"))
         self.assertEqual(requests.get.call_args.args[0],"https://fixture.invalid/orders/owned%2Fid")
         self.assertEqual(order["delivery"],"owned-delivery")
         self.assertEqual(bot.send_message.call_args.args[:2],(11,"owned-delivery"))
+        scope["_award_referral_on_first_order"].assert_not_called()
+
+    def test_actual_owned_pending_delivery_invokes_reward_after_save(self):
+        bot=Mock(); requests=Mock(); award=Mock(); save=Mock()
+        requests.get.return_value=SimpleNamespace(status_code=200,content=b"{}",json=lambda:{})
+        order={"order_id":"pending-id","service_id":"1","status":"processing","source":"telegram_bot"}
+        scope=dict(bot=bot,requests=requests,private_telegram_actor=private_telegram_actor,
+            DB_LOCK=threading.RLock(),USER_ORDERS={"11":[order]},CUSTOM_SERVICES={},
+            get_user_lang_curr=lambda _:("en","EGP"),get_provider_base_url=lambda:"https://fixture.invalid",
+            get_api_headers=lambda:{},_extract_order_fields=lambda _:("completed","owned-delivery","provider"),
+            _save_user_orders=save,_build_order_receipt_html=lambda o,**k:o["delivery"],
+            ADMIN_USERNAME="fixture",InlineKeyboardMarkup=Mock(),InlineKeyboardButton=Mock(),logger=Mock(),
+            _award_referral_on_first_order=award)
+        def check_persisted(*args, **kwargs):
+            save.assert_called_once()
+            self.assertEqual(order["status"], "completed")
+        award.side_effect=check_persisted
+        isolated("_referral_pending_status",scope)
+        isolated("fetch_order_delivery_cb",scope)(call("fetch_order_pending-id"))
+        award.assert_called_once_with(11,"pending-id",channel="telegram")
 
     def test_actual_expired_web_confirmation_never_debits(self):
         debit=Mock()
