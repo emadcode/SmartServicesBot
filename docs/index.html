@@ -1000,6 +1000,7 @@ body.card-rounded_3d .p-card{border-radius:14px;}
 <link rel="stylesheet" href="/assets/product-worlds-library.css?v=20261231-l1">
 <link rel="stylesheet" href="/assets/product-worlds-gallery.css?v=20270101-g3">
 <link rel="stylesheet" href="/assets/product-worlds-detail.css?v=20270101-p1">
+<link rel="stylesheet" href="/assets/product-worlds-grid.css?v=20270101-b1">
 </head>
 <body class="layout-bento_showcase">
 
@@ -1135,8 +1136,8 @@ body.card-rounded_3d .p-card{border-radius:14px;}
         <button type="button" class="qf-btn" data-qf="wishlist" aria-pressed="false" onclick="setQuickFilter('wishlist')"><span data-i18n-ar="المفضلة" data-i18n-en="Saved">المفضلة</span> (<span id="wishCountTxt">0</span>)</button>
       </div>
       <div class="view-toggle" id="viewModeToggle" role="group" aria-label="طريقة العرض">
-        <button type="button" id="viewGridBtn" class="vt-btn" onclick="setViewMode('grid')" aria-label="عرض شبكي">⊞</button>
-        <button type="button" id="viewListBtn" class="vt-btn active" onclick="setViewMode('list')" aria-label="عرض قائمة">☰</button>
+        <button type="button" id="viewGridBtn" class="vt-btn active" onclick="setViewMode('grid')" aria-label="عرض شبكي" aria-pressed="true">⊞</button>
+        <button type="button" id="viewListBtn" class="vt-btn" onclick="setViewMode('list')" aria-label="عرض قائمة" aria-pressed="false">☰</button>
       </div>
       <button class="btn btn-ghost" onclick="fetchStoreData()"><i data-lucide="refresh-cw" class="ico ico-sm"></i> <span data-i18n-ar="تحديث" data-i18n-en="Refresh">تحديث</span></button>
         </div>
@@ -1148,7 +1149,7 @@ body.card-rounded_3d .p-card{border-radius:14px;}
     <button hidden class="world-button world-motion-pause" id="cardsMotionPause" type="button" aria-pressed="false" onclick="ProductWorlds.togglePause()">إيقاف الحركة</button>
     <p id="fxConversionNote" class="p-base-price" style="margin:0 0 12px;" role="status" hidden></p>
     <div id="catalogResultsBar" role="status" class="results-bar" style="display:none;"></div>
-    <div class="products-grid list-view" id="servicesGrid">
+    <div class="products-grid" id="servicesGrid">
       <div class="skel-card" aria-hidden="true"><div class="skel-bar" style="height:142px; margin-bottom:12px;"></div><div class="skel-bar" style="height:16px; width:72%; margin-bottom:8px;"></div><div class="skel-bar" style="height:12px; width:50%; margin-bottom:16px;"></div><div class="skel-bar" style="height:36px; width:100%;"></div></div>
       <div class="skel-card" aria-hidden="true"><div class="skel-bar" style="height:142px; margin-bottom:12px;"></div><div class="skel-bar" style="height:16px; width:72%; margin-bottom:8px;"></div><div class="skel-bar" style="height:12px; width:50%; margin-bottom:16px;"></div><div class="skel-bar" style="height:36px; width:100%;"></div></div>
       <div class="skel-card" aria-hidden="true"><div class="skel-bar" style="height:142px; margin-bottom:12px;"></div><div class="skel-bar" style="height:16px; width:72%; margin-bottom:8px;"></div><div class="skel-bar" style="height:12px; width:50%; margin-bottom:16px;"></div><div class="skel-bar" style="height:36px; width:100%;"></div></div>
@@ -2977,7 +2978,7 @@ function renderServices() {
             <span class="p-delivery" dir="auto">${escapeHtml(_tFrag(s.delivery_type || (en ? 'Instant Delivery' : 'تسليم فوري')).replace(/^[\u2600-\u27BF\u{1F300}-\u{1FAFF}\s]+/u, ''))}</span>
           </div>
           <div class="p-btns">
-            <button class="btn" ${!avail ? 'disabled' : ''} onclick="addToCart(${inlineJsArg(s.id)}, event)">${en ? 'Add to Cart' : 'أضف للسلة'}</button>
+            <button class="btn p-cart-add" ${!avail ? 'disabled' : ''} onclick="addToCart(${inlineJsArg(s.id)}, event)" aria-label="${en ? 'Add to Cart' : 'أضف للسلة'}"><span class="p-cart-plus" aria-hidden="true">+</span><span class="p-cart-label">${en ? 'Add to Cart' : 'أضف للسلة'}</span></button>
             <button class="btn btn-ghost" onclick="event.stopPropagation(); openSrvModal(${inlineJsArg(s.id)})">${en ? 'Details' : 'التفاصيل'}</button>
           </div>
           <details class="p-more" onclick="event.stopPropagation()">
@@ -3174,15 +3175,15 @@ function getSupportedDevices(s) {
 }
 
 function setViewMode(mode, userTriggered = true) {
-  if (userTriggered) { try { sessionStorage.setItem('ss_user_view_override', '1'); localStorage.setItem('ss_library_view',mode==='list'?'list':'grid'); } catch(e) {} }
+  if (userTriggered) { try { sessionStorage.setItem('ss_user_view_override', '1'); localStorage.setItem('ss_visual_grid_view_v1',mode==='list'?'list':'grid'); } catch(e) {} }
   const isList = mode === 'list';
   localStorage.setItem('ss_view_mode', isList ? 'list' : 'grid');
   const grid = document.getElementById('servicesGrid');
   if (grid) grid.classList.toggle('list-view', isList);
   const gBtn = document.getElementById('viewGridBtn');
   const lBtn = document.getElementById('viewListBtn');
-  if (gBtn) gBtn.classList.toggle('active', !isList);
-  if (lBtn) lBtn.classList.toggle('active', isList);
+  if (gBtn) { gBtn.classList.toggle('active', !isList); gBtn.setAttribute('aria-pressed', String(!isList)); }
+  if (lBtn) { lBtn.classList.toggle('active', isList); lBtn.setAttribute('aria-pressed', String(isList)); }
 }
 
 function trackRecentlyViewed(sid) {
@@ -3879,7 +3880,7 @@ window.applySiteAppearance = function(app) {
     document.body.style.removeProperty('--btn-fill');
   }
   if (!sessionStorage.getItem('ss_user_view_override')) {
-    setViewMode(localStorage.getItem('ss_library_view')==='grid'?'grid':'list', false);
+    setViewMode(localStorage.getItem('ss_visual_grid_view_v1')==='list'?'list':'grid', false);
   }
   const heroEl = document.getElementById('aiStudioHero');
   if (heroEl && typeof app.site_show_hero === 'boolean') heroEl.style.display = app.site_show_hero ? '' : 'none';
@@ -4185,8 +4186,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const reviewMode=window.__WORLDS_PREVIEW__?new URLSearchParams(location.search).get('mode'):null;
   if(reviewMode==='light'||reviewMode==='dark')applyUserMode(reviewMode);else if (savedMode) applyUserMode(savedMode);
   applyReviewPalette();
-  const savedView = localStorage.getItem('ss_library_view');
-  setViewMode(savedView==='grid'?'grid':'list', false);
+  const savedView = localStorage.getItem('ss_visual_grid_view_v1');
+  setViewMode(savedView==='list'?'list':'grid', false);
   const earlyPid = _getProductIdFromUrl();
   if (earlyPid) openSrvModal(earlyPid, false);
   await fetchStoreData();

@@ -1,0 +1,74 @@
+// Real layout regression in an isolated local fixture (no production browser or writes).
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const origin='http://127.0.0.1:8877';
+const fixture=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+const sizes=[320,360,390,430,768,1024,1366];
+(async()=>{
+ const browser=await chromium.launch({headless:true});
+ let checks=0;
+ try{
+  for(const width of sizes)for(const lang of ['ar','en'])for(const mode of ['dark','light']){
+   const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce'});
+   await context.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+   const page=await context.newPage();
+   await page.addInitScript(({lang,mode})=>{
+    localStorage.setItem('ss_lang',lang);localStorage.setItem('ss_user_mode',mode);
+    // An old saved list from the replaced design must not override the new default.
+    localStorage.setItem('ss_library_view','list');
+   },{lang,mode});
+   await page.goto(origin+'/?mode='+mode,{waitUntil:'domcontentloaded'});
+   await page.waitForFunction(n=>document.querySelectorAll('#servicesGrid .p-card[data-service-id]').length===n,fixture.services.length,{timeout:45000});
+   await page.evaluate(()=>document.fonts.ready);
+   const inspect=()=>page.evaluate(()=>{
+    const grid=document.getElementById('servicesGrid'),bad=[],tol=2;
+    const rect=e=>e.getBoundingClientRect();
+    const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>tol&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>tol;
+    const within=(child,parent)=>child.left>=parent.left-tol&&child.right<=parent.right+tol&&child.top>=parent.top-tol&&child.bottom<=parent.bottom+tol;
+    const cards=[...grid.querySelectorAll('.p-card[data-service-id]')];
+    for(const card of cards){
+     const id=card.dataset.serviceId,box=rect(card),parts=['.p-visual','.p-body','.p-foot'].map(sel=>rect(card.querySelector(sel)));
+     if(!parts.every(p=>within(p,box)))bad.push(id+': section outside card');
+     for(let a=0;a<parts.length;a++)for(let b=a+1;b<parts.length;b++)if(overlap(parts[a],parts[b]))bad.push(id+': overlapping sections');
+     const media=rect(card.querySelector('.p-media'));if(Math.abs(media.width/media.height-16/9)>.07)bad.push(id+': media ratio');
+     const btns=[...card.querySelectorAll('.p-btns button,.p-more summary')].map(rect);
+     if(!btns.every(p=>p.width>=43.5&&p.height>=43.5&&within(p,box)))bad.push(id+': touch target outside card');
+     for(let a=0;a<btns.length;a++)for(let b=a+1;b<btns.length;b++)if(overlap(btns[a],btns[b]))bad.push(id+': overlapping controls');
+     const price=rect(card.querySelector('.p-price-row'));if(!within(price,box)||btns.some(b=>overlap(price,b)))bad.push(id+': price overlap');
+    }
+    const groups=[...grid.querySelectorAll('.shelf-items')];
+    const columns=groups.map(g=>getComputedStyle(g).gridTemplateColumns.split(' ').length);
+    const sizes=groups.map(g=>{const cs=[...g.children].map(rect);return cs.length?Math.max(...cs.map(r=>r.height))-Math.min(...cs.map(r=>r.height)):0});
+    return {bad,columns,sizes,count:cards.length,gridMode:!grid.classList.contains('list-view'),
+     dir:document.documentElement.dir,overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth,grid.scrollWidth-grid.clientWidth)};
+   });
+   const standard=await inspect();
+   const label=width+' '+lang+' '+mode;
+   assert.equal(standard.count,fixture.services.length,label);
+   assert.equal(standard.gridMode,true,label+' old list must migrate to default visual grid');
+   assert.equal(standard.dir,lang==='ar'?'rtl':'ltr',label);
+   assert.deepEqual(standard.bad,[],label+' '+JSON.stringify(standard.bad.slice(0,5)));
+   assert(standard.overflow<=2,label+' overflow '+standard.overflow);
+   const expected=width<360?1:width<=760?2:width<=1100?3:4;
+   assert(standard.columns.length>0&&standard.columns.every(n=>n===expected),label+' columns '+standard.columns);
+   assert(standard.sizes.every(n=>n<=2),label+' unequal card heights '+standard.sizes);
+   // Product artwork and controls are intact; test accessible menu on the actual first card.
+   const card=page.locator('#servicesGrid .p-card').first();
+   await card.locator('.p-more summary').click();
+   assert(await card.locator('.p-tools').isVisible(),label+' actions');
+   const menu=await card.locator('.p-tools').boundingBox(),cb=await card.boundingBox();
+   assert(menu.x>=cb.x-2&&menu.x+menu.width<=cb.x+cb.width+2,label+' menu overflow');
+   await card.locator('.p-more summary').click();
+   // Test list toggle on mobile/desktop once per layout, using the visible controls.
+   if((width===360||width===1366)&&lang==='ar'&&mode==='dark'){
+    await page.locator('.catalog-filter-disclosure summary').click();
+    await page.locator('#viewListBtn').click();
+    const list=await inspect();assert.equal(list.gridMode,false);assert.deepEqual(list.bad,[],label+' list '+list.bad.join(','));
+    await page.locator('#viewGridBtn').click();assert.equal((await inspect()).gridMode,true);
+   }
+   await context.close();checks++;
+   console.log('Visual Grid geometry:',label,'PASS',standard.count+' cards');
+  }
+ } finally {await browser.close();}
+ console.log('Visual Grid isolated fixture:',checks+' responsive RTL/LTR theme cases; all catalogue products, card sizing, media framing, price/control placement, 44px targets and product menus.');
+})().catch(e=>{console.error(e);process.exitCode=1});

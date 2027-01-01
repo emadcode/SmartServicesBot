@@ -23,7 +23,7 @@ jobs:
           node-version: '22'
       - name: Validate storefront and isolated design
         run: |
-          npm install --prefix "$RUNNER_TEMP/worlds-dom" --no-audit --no-fund jsdom@26.1.0
+          npm install --prefix "$RUNNER_TEMP/worlds-dom" --no-audit --no-fund jsdom@26.1.0 playwright@1.51.1
           for test in tests/storefront_{ai_studio,category_art,card_layout,exchange_rate,search_ux}.cjs tests/web_security_regression.cjs tests/storefront_concepts.cjs tests/storefront_cinema.cjs tests/storefront_library.cjs tests/storefront_gallery.cjs tests/storefront_product_detail.cjs; do
             NODE_PATH="$RUNNER_TEMP/worlds-dom/node_modules" node "$test"
           done
@@ -31,6 +31,14 @@ jobs:
           python scripts/build_storefront_worlds_preview.py "$RUNNER_TEMP/worlds-site"
           NODE_PATH="$RUNNER_TEMP/worlds-dom/node_modules" node tests/storefront_gallery.cjs "$RUNNER_TEMP/worlds-site/worlds-preview-data.json"
           NODE_PATH="$RUNNER_TEMP/worlds-dom/node_modules" node tests/storefront_product_detail.cjs "$RUNNER_TEMP/worlds-site/worlds-preview-data.json"
+      - name: Validate responsive geometry against local isolated fixture
+        run: |
+          node "$RUNNER_TEMP/worlds-dom/node_modules/playwright/cli.js" install chromium --with-deps
+          python -m http.server 8877 --bind 127.0.0.1 --directory "$RUNNER_TEMP/worlds-site" > "$RUNNER_TEMP/worlds-http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 20); do curl -fsS http://127.0.0.1:8877/worlds-preview-data.json >/dev/null && break; sleep 1; done
+          NODE_PATH="$RUNNER_TEMP/worlds-dom/node_modules" node tests/storefront_visual_grid.cjs "$RUNNER_TEMP/worlds-site/worlds-preview-data.json"
       - name: Deploy review alias only (never production)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
