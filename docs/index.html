@@ -1000,7 +1000,7 @@ body.card-rounded_3d .p-card{border-radius:14px;}
 <link rel="stylesheet" href="/assets/product-worlds-library.css?v=20261231-l1">
 <link rel="stylesheet" href="/assets/product-worlds-gallery.css?v=20270101-g3">
 <link rel="stylesheet" href="/assets/product-worlds-detail.css?v=20270101-p1">
-<link rel="stylesheet" href="/assets/product-worlds-grid.css?v=20270101-b2">
+<link rel="stylesheet" href="/assets/product-worlds-grid.css?v=20270101-market1">
 </head>
 <body class="layout-bento_showcase">
 
@@ -1082,8 +1082,8 @@ body.card-rounded_3d .p-card{border-radius:14px;}
     <!-- Product Worlds: scroll-triggered editorial chapters, live subscription prices -->
     <section class="product-worlds" id="aiStudioHero" data-motion-gallery aria-label="معرض عروض الخدمات">
       <header class="world-top">
-        <div class="world-heading"><h1 data-i18n-ar="شاهد خدماتك وهي تعمل" data-i18n-en="See your subscriptions in action">شاهد خدماتك وهي تعمل</h1></div>
-        <div class="world-top-actions">
+        <div class="world-heading"><h1 data-i18n-ar="اشتراكك القادم يبدأ هنا" data-i18n-en="Find your next subscription">اشتراكك القادم يبدأ هنا</h1><p class="market-intro-copy" data-i18n-ar="شاهد الأدوات وهي تعمل، وقارن الباقات قبل ما تختار اشتراكك." data-i18n-en="See the tools in action and compare plans before you choose.">شاهد الأدوات وهي تعمل، وقارن الباقات قبل ما تختار اشتراكك.</p></div>
+        <div class="world-top-actions"><button class="market-browse-btn" type="button" onclick="selectCategory('ALL');scrollToCatalog()"><span data-i18n-ar="تصفح الاشتراكات" data-i18n-en="Explore subscriptions">تصفح الاشتراكات</span><i data-lucide="chevron-left" class="ico" aria-hidden="true"></i></button>
           <button class="world-button world-motion-pause" type="button" id="worldMotionPause" aria-pressed="false" onclick="MotionGallery.togglePause()">إيقاف الحركة</button>
           
         </div>
@@ -1144,7 +1144,7 @@ body.card-rounded_3d .p-card{border-radius:14px;}
       </details>
     </div>
 
-        <div class="cat-cards-grid" id="visualCatsGrid" role="group" aria-label="فئات الخدمات"></div>
+        <section class="market-category-rail" aria-labelledby="marketCategoryHeading"><div class="market-category-header"><h2 id="marketCategoryHeading" data-i18n-ar="تصفح حسب القسم" data-i18n-en="Browse by category">تصفح حسب القسم</h2><button class="market-category-expand" type="button" aria-controls="visualCatsGrid" aria-expanded="false" onclick="toggleMarketCategories(this)"><span data-i18n-ar="كل الأقسام" data-i18n-en="All categories">كل الأقسام</span><i data-lucide="chevron-down" class="ico" aria-hidden="true"></i></button></div><div class="cat-cards-grid" id="visualCatsGrid" role="group" aria-label="فئات الخدمات"></div></section>
     
     <button hidden class="world-button world-motion-pause" id="cardsMotionPause" type="button" aria-pressed="false" onclick="ProductWorlds.togglePause()">إيقاف الحركة</button>
     <p id="fxConversionNote" class="p-base-price" style="margin:0 0 12px;" role="status" hidden></p>
@@ -2644,7 +2644,7 @@ function _catLucideIcon(catName) {
   return 'layers';
 }
 
-// Artwork is static, semantic and local. The optional mark is selected only from products in that live category.
+// Category symbols describe the section, never a single vendor.
 const CATEGORY_ART={
   sparkles:['all','<rect x="26" y="13" width="32" height="26" rx="6"/><rect x="63" y="13" width="32" height="26" rx="6"/><rect x="26" y="43" width="32" height="26" rx="6"/><rect x="63" y="43" width="32" height="26" rx="6"/><path d="M76 26h6m-3-3v6M38 56h8m-4-4v8"/>'],
   bot:['ai','<rect x="32" y="15" width="58" height="52" rx="13"/><rect x="42" y="25" width="38" height="32" rx="8"/><path d="M47 15V8m14 7V8m14 7V8M47 67v7m14-7v7m14-7v7M32 30h-7m7 13h-7m7 12h-7m65-25h7m-7 13h7m-7 12h7"/><path d="m61 32 2.5 6.5L70 41l-6.5 2.5L61 50l-2.5-6.5L52 41l6.5-2.5z" fill="currentColor" stroke="none"/>'],
@@ -2657,12 +2657,15 @@ const CATEGORY_ART={
   'gamepad-2':['gaming','<path d="M35 24h50c12 0 19 12 22 31 2 12-8 16-15 8L80 52H40L28 63c-7 8-17 4-15-8 3-19 10-31 22-31z"/><path d="M34 34v17m-8-8h17m38-6h1m13 6h1m-8 7h1"/>'],
   layers:['other','<path d="m61 11 43 22-43 22-43-22z" fill="currentColor" fill-opacity=".12"/><path d="m18 43 43 22 43-22M18 53l43 22 43-22"/><path d="m61 23 21 10-21 11-21-11z"/>']
 };
-const CATEGORY_LOGOS=[[/chatgpt|شات\s*جي/,'chatgpt'],[/claude|كلود/,'claude'],[/gemini|جيمين/,'gemini'],[/canva|كانفا/,'canva'],[/capcut|كاب\s*كات/,'capcut'],[/autodesk/,'autodesk'],[/cursor/,'cursor'],[/github/,'github'],[/render/,'render'],[/coursera/,'coursera'],[/\bedx\b/,'edx'],[/udemy/,'udemy'],[/duolingo/,'duolingo'],[/grammarly/,'grammarly'],[/express\s*vpn|expressvpn/,'express'],[/surfshark/,'surfshark'],[/proton/,'proton'],[/nord/,'nord'],[/netflix/,'netflix'],[/spotify/,'spotify'],[/youtube/,'youtube'],[/zoom/,'zoom'],[/outlook/,'outlook'],[/microsoft|office\s*365|ms365/,'ms365'],[/telegram|تيليجرام/,'telegram'],[/esim|e\s*sim/,'esim']];
-function categoryArtwork(category,services){
+function categoryArtwork(category){
   const kind=_catLucideIcon(category),[key,paths]=CATEGORY_ART[kind]||CATEGORY_ART.layers;
-  const matched=(services||[]).filter(s=>category!=='ALL'&&(s.cat_label||'خدمات رقمية')===category);
-  const logo=CATEGORY_LOGOS.find(([pattern])=>matched.some(s=>pattern.test(String(s.name||'').toLowerCase())))?.[1];
-  return `<span class="cat-card-art${logo?' has-brand':''}" data-art="${key}" aria-hidden="true"><svg class="cat-art-svg" viewBox="0 0 122 84" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" focusable="false">${paths}</svg>${logo?`<img class="cat-brand-mark" width="27" height="27" src="/logos/${logo}_mark.png" alt="" decoding="async" onerror="this.remove()">`:''}</span>`;
+  return `<span class="cat-card-art" data-art="${key}" aria-hidden="true"><svg class="cat-art-svg" viewBox="12 0 98 84" fill="none" stroke="currentColor" stroke-width="4.1" stroke-linejoin="round" stroke-linecap="round" focusable="false">${paths}</svg></span>`;
+}
+function toggleMarketCategories(btn){
+  const rail=document.querySelector('.market-category-rail');
+  if(!rail||!btn)return;
+  const expanded=rail.classList.toggle('category-rail-expanded');
+  btn.setAttribute('aria-expanded',String(expanded));
 }
 
 function _stripRawHtml(txt) {
@@ -2699,14 +2702,16 @@ function renderCategories() {
     const k = s.cat_label || 'خدمات رقمية';
     counts[k] = (counts[k] || 0) + 1;
   });
-  const cats = ['ALL', ...Object.keys(counts)];
+  const priority=['bot','code-2','palette','graduation-cap','shield-check','briefcase','play-circle','gamepad-2','layers'];
+  const rank=c=>{const i=priority.indexOf(_catLucideIcon(c));return i<0?priority.length:i;};
+  const cats = ['ALL', ...Object.keys(counts).sort((a,b)=>rank(a)-rank(b))];
   if (pills) {
     pills.innerHTML = cats.map(c => {
       const cleanName = _tCat(c).replace(/^[\u2600-\u27BF\u{1F300}-\u{1FAFF}\s]+/u, '');
       const disp = c === 'ALL'
         ? (en ? `All (${STORE.services.length})` : `الكل (${STORE.services.length})`)
         : `${cleanName} (${counts[c]})`;
-      return `<button type="button" aria-pressed="${c===CURRENT_CAT}" class="cat-pill ${c === CURRENT_CAT ? 'active' : ''}" onclick="selectCategory(${inlineJsArg(c)});scrollToCatalog();">${categoryArtwork(c,STORE.services)}<span>${escapeHtml(cleanName==='ALL'?(en?'All subscriptions':'كل الاشتراكات'):c==='ALL'?(en?'All subscriptions':'كل الاشتراكات'):cleanName)}</span><b>${c==='ALL'?STORE.services.length:counts[c]}</b></button>`;
+      return `<button type="button" aria-pressed="${c===CURRENT_CAT}" class="cat-pill ${c === CURRENT_CAT ? 'active' : ''}" onclick="selectCategory(${inlineJsArg(c)});scrollToCatalog();">${categoryArtwork(c)}<span>${escapeHtml(cleanName==='ALL'?(en?'All subscriptions':'كل الاشتراكات'):c==='ALL'?(en?'All subscriptions':'كل الاشتراكات'):cleanName)}</span><b>${c==='ALL'?STORE.services.length:counts[c]}</b></button>`;
     }).join('');
   }
   if (megaGrid) {
@@ -2727,7 +2732,7 @@ function renderCategories() {
       const unitLbl = en ? 'items' : 'خدمة';
       return `
       <button type="button" aria-pressed="${c === CURRENT_CAT}" class="cat-card ${c === CURRENT_CAT ? 'active' : ''}" onclick="selectCategory(${inlineJsArg(c)}); scrollToCatalog();">
-        ${categoryArtwork(c,STORE.services)}
+        ${categoryArtwork(c)}
         <span class="cat-card-title">${escapeHtml(disp)}</span>
         <span class="cat-card-cnt">${c === 'ALL' ? STORE.services.length : counts[c]} ${unitLbl}</span>
       </button>`;

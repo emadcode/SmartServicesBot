@@ -63,6 +63,17 @@ const sizes=[320,360,390,430,768,1024,1366];
     return {bad,columns,sizes,count:cards.length,gridMode:!grid.classList.contains('list-view'),
      dir:document.documentElement.dir,overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth,grid.scrollWidth-grid.clientWidth)};
    });
+   // Category navigation uses semantic local graphics rather than random vendor logos.
+   const categoryAudit=await page.evaluate(()=>{
+     const grid=document.getElementById('visualCatsGrid'),buttons=[...grid.querySelectorAll('button.cat-card')];
+     return {count:buttons.length,all:buttons.every(b=>b.querySelector('.cat-art-svg')&&!b.querySelector('.cat-brand-mark')&&b.getBoundingClientRect().height>=44),pages:document.documentElement.scrollWidth-innerWidth,active:buttons.filter(b=>b.getAttribute('aria-pressed')==='true').length};
+   });
+   assert(categoryAudit.count>1&&categoryAudit.all&&categoryAudit.active===1&&categoryAudit.pages<=2,'semantic category rail');
+   if(width===390&&lang==='ar'&&mode==='dark'){
+     const expand=page.locator('.market-category-expand');
+     await expand.click();assert.equal(await expand.getAttribute('aria-expanded'),'true');assert.equal(await page.locator('#visualCatsGrid').evaluate(e=>getComputedStyle(e).display),'grid');
+     await expand.click();assert.equal(await expand.getAttribute('aria-expanded'),'false');assert.equal(await page.locator('#visualCatsGrid').evaluate(e=>getComputedStyle(e).display),'flex');
+   }
    const standard=await inspect();
    const label=width+' '+lang+' '+mode;
    assert.equal(standard.count,fixture.services.length,label);
