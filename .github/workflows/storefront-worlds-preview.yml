@@ -1,8 +1,8 @@
 name: SmartServices isolated Product Worlds preview
 on:
   push:
-    branches: ["feature/storefront-shopping-ux", "release/graphite-cobalt-originals"]
-    paths: ["docs/index.html", "docs/assets/product-worlds*", "docs/assets/product-worlds/**", "docs/assets/service-art/**", "docs/assets/service-reference/**", "docs/assets/service-demos/**", "docs/assets/compact-showcase.js", "docs/assets/vendor/lucide-0.468.0.min.js", "scripts/build_storefront_worlds_preview.py", "design-previews/storefront-concepts.html", "tests/storefront_*.cjs", ".github/workflows/storefront-worlds-preview.yml"]
+    branches: ["feature/storefront-shopping-ux", "release/graphite-cobalt-originals", "feature/chatgpt-original-motion"]
+    paths: ["docs/index.html", "docs/assets/product-worlds*", "docs/assets/product-worlds/**", "docs/assets/service-art/**", "docs/assets/service-reference/**", "docs/assets/service-demos/**", "docs/assets/original-demos/**", "docs/assets/compact-showcase.js", "docs/assets/vendor/lucide-0.468.0.min.js", "scripts/build_storefront_worlds_preview.py", "design-previews/storefront-concepts.html", "tests/storefront_*.cjs", ".github/workflows/storefront-worlds-preview.yml"]
 permissions:
   contents: read
 concurrency:
@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   preview:
-    if: github.ref == 'refs/heads/feature/storefront-shopping-ux' || github.ref == 'refs/heads/release/graphite-cobalt-originals'
+    if: github.ref == 'refs/heads/feature/storefront-shopping-ux' || github.ref == 'refs/heads/release/graphite-cobalt-originals' || github.ref == 'refs/heads/feature/chatgpt-original-motion'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:

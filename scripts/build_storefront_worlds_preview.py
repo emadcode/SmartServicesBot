@@ -33,6 +33,7 @@ for name in ("gsap-3.13.0.min.js","GSAP-NOTICE.txt","lucide-0.468.0.min.js","LUC
 for name in ("product-worlds.css","product-worlds.js","compact-showcase.js","storefront-mark.svg","product-worlds-cinema.css","product-worlds-cinema.js","product-worlds-library.css","product-worlds-library.js","product-worlds-gallery.css","product-worlds-gallery.js","product-worlds-detail.css","product-worlds-detail.js","product-worlds-grid.css","storefront-actions.css"):
     shutil.copy2(ROOT/"docs"/"assets"/name,OUT/"assets"/name)
 shutil.copytree(ROOT/"docs"/"assets"/"product-worlds",OUT/"assets"/"product-worlds")
+shutil.copytree(ROOT/"docs"/"assets"/"original-demos",OUT/"assets"/"original-demos")
 assert not (ROOT/"docs"/"assets"/"service-art").exists(), "Unapproved media must not be packaged"
 assert not (ROOT/"docs"/"assets"/"service-reference").exists(), "Unapproved media must not be packaged"
 assert not (ROOT/"docs"/"assets"/"service-demos").exists(), "Unapproved media must not be packaged"
