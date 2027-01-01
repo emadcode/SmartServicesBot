@@ -20,6 +20,17 @@ const sizes=[320,360,390,430,768,1024,1366];
    await page.goto(origin+'/?mode='+mode,{waitUntil:'domcontentloaded'});
    await page.waitForFunction(n=>document.querySelectorAll('#servicesGrid .p-card[data-service-id]').length===n,fixture.services.length,{timeout:45000});
    await page.evaluate(()=>document.fonts.ready);
+   // Every current catalogue card must display a real, locally stored publisher reference.
+   const imageAudit=await page.evaluate(async()=>{
+    const cards=[...document.querySelectorAll('#servicesGrid .p-card[data-service-id]')];
+    const results=await Promise.all(cards.map(async card=>{
+     const photo=card.querySelector('.service-photo');if(!photo)return {id:card.dataset.serviceId,error:'no publisher image'};
+     photo.loading='eager';try{await photo.decode()}catch{return {id:card.dataset.serviceId,error:'image failed'};}
+     return {id:card.dataset.serviceId,loaded:photo.naturalWidth===768&&photo.naturalHeight===432,policy:getComputedStyle(photo).objectFit,src:photo.getAttribute('src')};
+    }));
+    return results.filter(x=>!x.loaded||x.policy!=='contain'||!x.src?.startsWith('/assets/service-reference/frames/'));
+   });
+   assert.deepEqual(imageAudit,[],width+' '+lang+' '+mode+' service image audit '+JSON.stringify(imageAudit.slice(0,5)));
    const inspect=()=>page.evaluate(()=>{
     const grid=document.getElementById('servicesGrid'),bad=[],tol=2;
     const rect=e=>e.getBoundingClientRect();

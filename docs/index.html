@@ -1538,7 +1538,7 @@ body.card-rounded_3d .p-card{border-radius:14px;}
   </div>
 </div>
 
-<script src="/assets/product-worlds.js?v=20261231-compact"></script>
+<script src="/assets/product-worlds.js?v=20270101-media2"></script>
 <script src="/assets/compact-showcase.js?v=20261231-e1"></script>
 <script src="/assets/product-worlds-library.js?v=20261231-l1"></script>
 <script src="/assets/product-worlds-gallery.js?v=20270101-g3"></script>
@@ -3705,7 +3705,7 @@ function openSrvModal(id, updateHash = true) {
   const gallery = [mainImg, ...(Array.isArray(s.gallery_images) ? s.gallery_images.map(g => _assetUrl(g, mainImg)) : [])].filter((v, i, a) => v && a.indexOf(v) === i);
   const localClip = window.ProductDetailMedia?.clipFor(s) || null;
   const referenceKey = window.ProductWorlds?.publisherReferenceFor(s) ? ProductWorlds.photoFor(s) : null;
-  const referenceImage=referenceKey?'/assets/service-reference/'+referenceKey+'.webp':null;
+  const referenceImage=referenceKey?'/assets/service-reference/frames/'+referenceKey+'.webp':null;
   const mediaPhotos=[referenceImage,...gallery].filter((v,i,a)=>v&&a.indexOf(v)===i);
   const initialImage=mediaPhotos[0]||mainImg;
   const devices = getSupportedDevices(s);

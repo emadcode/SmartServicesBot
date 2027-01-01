@@ -48,6 +48,8 @@
   };
   function logoFor(item,asset){
     if(/hostinger/i.test(String(item?.name||'')))return '/logos/hostinger.png';
+    if(/\bwindows\b/i.test(String(item?.name||'')))return '/logos/windows_mark.svg';
+    if(/\bfigma\b/i.test(String(item?.name||'')))return '/logos/figma_mark.png';
     const match=logos.find(([re])=>re.test(String(item?.name||'')));
     return match?'/logos/'+match[1]+'_mark.png':asset(item?.logo_url);
   }
@@ -55,16 +57,16 @@
   // No remote image origins, no text or prices baked into the artwork.
   const PHOTO_TYPES=[
     [/chatgpt|شات/i,'chatgpt'],[/claude|كلود/i,'claude'],[/codex|cursor/i,'codex'],
-    [/muse/i,'muse'],[/grok/i,'grok'],[/canva|كانفا/i,'canva'],[/picsart/i,'picsart'],
+    [/muse/i,'muse'],[/grok/i,'grok'],[/figma/i,'figma'],[/canva|كانفا/i,'canva'],[/picsart/i,'picsart'],
     [/autodesk/i,'autodesk'],[/\bedx\b/i,'edx'],[/udemy/i,'udemy'],[/grammarly/i,'grammarly'],
-    [/express\s*vpn/i,'express'],[/surfshark/i,'surfshark'],[/proton/i,'proton'],[/esim|شريحة/i,'esim'],
+    [/express\s*vpn.*(?:\bpc\b|windows|desktop)/i,'express-pc'],[/express\s*vpn.*(?:mobile|android|ios)/i,'express-mobile'],[/express\s*vpn/i,'express'],[/surfshark/i,'surfshark'],[/proton/i,'proton'],[/esim|شريحة/i,'esim'],
     [/outlook|اوت لوك/i,'outlook'],[/windows/i,'windows'],[/office|اوفيس|مايكروسوفت|microsoft/i,'office'],
     [/telegram|تيليجرام/i,'telegram'],[/spotify/i,'spotify'],[/amazon prime|amazon/i,'prime'],
     [/youtube/i,'youtube'],[/veo/i,'veo'],[/zoom/i,'zoom'],[/wispr/i,'wispr'],[/render/i,'render'],[/hostinger/i,'hostinger']
   ];
   function photoFor(item){return PHOTO_TYPES.find(([re])=>re.test(String(item?.name||'')))?.[1]||null}
-  const PUBLISHER_REFERENCES=new Set(["chatgpt","claude","express","outlook","surfshark","canva","picsart","edx","udemy","grammarly","proton","office","telegram","spotify","prime","youtube","zoom","wispr","grok","codex","render","esim","autodesk","veo","hostinger"]);
-  const BRAND_NAMES={"chatgpt":"ChatGPT","claude":"Claude","codex":"Codex","muse":"Muse AI","grok":"Grok","canva":"Canva","picsart":"Picsart","autodesk":"Autodesk","edx":"edX","udemy":"Udemy","grammarly":"Grammarly","express":"ExpressVPN","surfshark":"Surfshark","proton":"Proton VPN","esim":"eSIM","outlook":"Outlook","office":"Microsoft 365","windows":"Windows","telegram":"Telegram","spotify":"Spotify","prime":"Prime Video","youtube":"YouTube","veo":"Google Flow","zoom":"Zoom","wispr":"Wispr Flow","render":"Render","hostinger":"Hostinger"};
+  const PUBLISHER_REFERENCES=new Set(["chatgpt","claude","express","outlook","surfshark","canva","picsart","edx","udemy","grammarly","proton","office","telegram","spotify","prime","youtube","zoom","wispr","grok","codex","render","esim","autodesk","veo","hostinger","figma","windows","muse","express-pc","express-mobile"]);
+  const BRAND_NAMES={"chatgpt":"ChatGPT","claude":"Claude","codex":"Codex","muse":"Muse AI","grok":"Grok","canva":"Canva","picsart":"Picsart","autodesk":"Autodesk","edx":"edX","udemy":"Udemy","grammarly":"Grammarly","express":"ExpressVPN","surfshark":"Surfshark","proton":"Proton VPN","esim":"eSIM","outlook":"Outlook","office":"Microsoft 365","windows":"Windows","telegram":"Telegram","spotify":"Spotify","prime":"Prime Video","youtube":"YouTube","veo":"Google Flow","zoom":"Zoom","wispr":"Wispr Flow","render":"Render","hostinger":"Hostinger","figma":"Figma","express-pc":"ExpressVPN (PC)","express-mobile":"ExpressVPN (mobile)"};
   function makeServiceArt(item,asset,en){
     const type=graphicType(item),art=node('div','service-motion-art');
     art.dataset.artType=type[1];art.style.setProperty('--service-ground',type[3]);art.setAttribute('aria-hidden','true');
@@ -72,7 +74,7 @@
     const key=photoFor(item);
     if(key&&PUBLISHER_REFERENCES.has(key)){
       const official=true;
-      const photo=node('img','service-photo');photo.alt='';photo.width=544;photo.height=306;photo.loading='lazy';photo.decoding='async';
+      const photo=node('img','service-photo');photo.alt='';photo.width=768;photo.height=432;photo.loading='lazy';photo.decoding='async';
       let fallback=!official;
       function ready(){
         art.classList.add('photo-ready');
@@ -88,7 +90,7 @@
       }
       photo.addEventListener('load',ready);
       photo.addEventListener('error',()=>{photo.remove();art.classList.remove('photo-ready','reference-ready');art.classList.add(type[1]==='pass'?'brand-only':'functional-illustration');art.dataset.reference=type[1]==='pass'?'brand':'illustration';art.title=en?'Illustrative service motion':'رسم متحرك توضيحي للخدمة'});
-      photo.src=(official?'/assets/service-reference/':'/assets/service-art/')+key+'.webp';art.dataset.photo=key;art.append(photo);
+      photo.src=(official?'/assets/service-reference/frames/':'/assets/service-art/')+key+'.webp';art.dataset.photo=key;art.append(photo);
       if(photo.complete&&photo.naturalWidth)ready();
       if(official){const brandName=node('span','service-reference-name',BRAND_NAMES[key]);art.append(brandName)}
     }else{const functional=type[1]!=='pass';art.classList.add(functional?'functional-illustration':'brand-only');art.dataset.reference=functional?'illustration':'brand';art.title=functional?(en?'Illustrative service motion — not a product screenshot':'موشن توضيحي للخدمة، وليس لقطة فعلية للواجهة'):(en?'Service brand mark; publisher image unavailable':'شعار الخدمة؛ لا توجد صورة موثقة للواجهة');if(key)art.dataset.photo=key;}

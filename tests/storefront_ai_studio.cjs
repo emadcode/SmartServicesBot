@@ -59,16 +59,17 @@ for(const [name,key] of photography){
   assert(fs.existsSync(path.join(root,'assets/service-art',key+'.webp')));
 }
 assert.equal(w.ProductWorlds.photoFor({name:'Unknown service'}),null);
-assert.equal(grid.querySelector('.service-photo').getAttribute('src'),'/assets/service-reference/chatgpt.webp');
+assert.equal(grid.querySelector('.service-photo').getAttribute('src'),'/assets/service-reference/frames/chatgpt.webp');
 console.log('27 locally hosted editorial image families; exact brand matching and unknown-service SVG fallback tested.');
-const refs=JSON.parse(fs.readFileSync(path.join(root,'assets/service-reference/SOURCES.json'),'utf8'));
-assert.equal(Object.keys(refs).length,25);
+const refs=JSON.parse(fs.readFileSync(path.join(root,'assets/service-reference/frames/SOURCES.json'),'utf8'));
+assert.equal(Object.keys(refs).length,30);
 for(const [name,key] of photography){
   assert.equal(w.ProductWorlds.publisherReferenceFor({name}),key in refs);
-  if(key in refs){assert(fs.existsSync(path.join(root,'assets/service-reference',key+'.webp')));assert(refs[key].source_page.startsWith('https://'));}
+  if(key in refs){assert(fs.existsSync(path.join(root,'assets/service-reference/frames',key+'.webp')));assert(refs[key].source_page.startsWith('https://'));}
 }
-assert.equal(w.ProductWorlds.publisherReferenceFor({name:'Muse AI'}),false);
-console.log('25 publisher-sourced visual references, attribution manifest, and honest illustrated fallbacks verified.');
+for(const [name,key] of [['Figma Edu 2Year','figma'],['Windows 10/11 Pro','windows'],['Muse AI','muse'],['Express Vpn Pc 1 year','express-pc'],['Express Vpn Mobile 1 year','express-mobile']]){assert.equal(w.ProductWorlds.photoFor({name}),key);assert(w.ProductWorlds.publisherReferenceFor({name}));assert(fs.existsSync(path.join(root,'assets/service-reference/frames',key+'.webp')));assert.equal(refs[key].width,768);assert.equal(refs[key].height,432);}
+assert.match(w.ProductWorlds.logoFor({name:'Windows 11 Pro'},()=>'/bot_logo.png'),/windows_mark\.svg$/);
+console.log('30 publisher visual frames, 768x432 source records, separate Windows/mobile ExpressVPN images, Figma, Windows and Muse verified.');
 // Compact hero uses only available services and never starts video transfer off-screen.
 w.HTMLMediaElement.prototype.pause=function(){};w.HTMLMediaElement.prototype.load=function(){};
 w.IntersectionObserver=class{constructor(cb){this.cb=cb}observe(){}disconnect(){}};
