@@ -1001,7 +1001,7 @@ body.card-rounded_3d .p-card{border-radius:14px;}
 <link rel="stylesheet" href="/assets/product-worlds-gallery.css?v=20270101-g3">
 <link rel="stylesheet" href="/assets/product-worlds-detail.css?v=20270101-p1">
 <link rel="stylesheet" href="/assets/product-worlds-grid.css?v=20270101-deck2">
-<link rel="stylesheet" href="/assets/storefront-actions.css?v=20270101-graphite-cobalt1">
+<link rel="stylesheet" href="/assets/storefront-actions.css?v=20270101-graphite-cobalt-pdp2">
 </head>
 <body class="layout-bento_showcase">
 
@@ -3237,20 +3237,17 @@ function setSrvStageImage(url, label, thumbEl) {
   `;
   document.querySelectorAll('#srvGalleryThumbs .pdp-thumb').forEach(btn=>btn.classList.toggle('active',btn===thumbEl));
   const source=document.getElementById('pdpMediaSource');if(source)source.textContent=String(url).startsWith('/assets/service-reference/')?(_isEn()?'Publisher visual reference — plan details below':'صورة مرجعية من الناشر — تفاصيل الباقة بالأسفل'):(_isEn()?'Product artwork':'صورة المنتج');
-  const imgBtn = document.getElementById('srvTabImgBtn');
-  const vidBtn = document.getElementById('srvTabVidBtn');
-  const demoBtn = document.getElementById('srvTabDemoBtn');
-  document.getElementById('srvTabMotionBtn')?.classList.remove('active');
-  if (imgBtn) imgBtn.classList.add('active');
-  if (vidBtn) vidBtn.classList.remove('active');
-  if (demoBtn) demoBtn.classList.remove('active');
+  setPdpMediaSelection('srvTabImgBtn');
 }
 
 function showProductDetailClip(id,thumbEl){
   const s=(STORE.services||[]).find(x=>String(x.id)===String(id));const stage=document.getElementById('srvMediaStage');const key=window.ProductDetailMedia?.clipFor(s);if(!s||!stage||!key)return;
   window.ProductWorlds?.stopMotion();ProductDetailMedia.mount(stage,key,{en:_isEn(),source:document.getElementById('pdpMediaSource')});
-  ['srvTabImgBtn','srvTabVidBtn','srvTabDemoBtn','srvTabMotionBtn'].forEach(btn=>document.getElementById(btn)?.classList.toggle('active',btn==='srvTabVidBtn'));
+  setPdpMediaSelection('srvTabVidBtn');
   document.querySelectorAll('#srvGalleryThumbs .pdp-thumb').forEach(btn=>btn.classList.toggle('active',btn===thumbEl||(!thumbEl&&btn.dataset.mediaKind==='clip')));
+}
+function setPdpMediaSelection(activeId){
+  ['srvTabImgBtn','srvTabVidBtn','srvTabDemoBtn','srvTabMotionBtn'].forEach(id=>{const b=document.getElementById(id);if(b){const active=id===activeId;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));}});
 }
 function showSrvDemoThumb(ytId, label) {
   window.ProductDetailMedia?.stop();
@@ -3265,13 +3262,7 @@ function showSrvDemoThumb(ytId, label) {
       <span class="yt-play-circle">▶</span>
     </button>
   `;
-  const imgBtn = document.getElementById('srvTabImgBtn');
-  const vidBtn = document.getElementById('srvTabVidBtn');
-  const demoBtn = document.getElementById('srvTabDemoBtn');
-  document.getElementById('srvTabMotionBtn')?.classList.remove('active');
-  if (imgBtn) imgBtn.classList.remove('active');
-  if (vidBtn) vidBtn.classList.add('active');
-  if (demoBtn) demoBtn.classList.remove('active');
+  setPdpMediaSelection('srvTabVidBtn');
 }
 
 function showSrvInteractiveDemo(id) {
@@ -3282,13 +3273,7 @@ function showSrvInteractiveDemo(id) {
   if (!s || !stage) return;
   stage.innerHTML = renderInteractiveDemoHtml(s);
   const mediaSource=document.getElementById('pdpMediaSource');if(mediaSource)mediaSource.textContent=_isEn()?'Interactive product specifications':'مواصفات المنتج التفاعلية';
-  const imgBtn = document.getElementById('srvTabImgBtn');
-  const vidBtn = document.getElementById('srvTabVidBtn');
-  const demoBtn = document.getElementById('srvTabDemoBtn');
-  document.getElementById('srvTabMotionBtn')?.classList.remove('active');
-  if (imgBtn) imgBtn.classList.remove('active');
-  if (vidBtn) vidBtn.classList.remove('active');
-  if (demoBtn) demoBtn.classList.add('active');
+  setPdpMediaSelection('srvTabDemoBtn');
 }
 
 function showSrvProductMotion(id) {
@@ -3298,7 +3283,7 @@ function showSrvProductMotion(id) {
   if(!s||!stage||!window.ProductWorlds)return;
   ProductWorlds.renderProductMotion(stage,s,{en:_isEn(),asset:u=>_assetUrl(u,'/bot_logo.png'),price:fmtPrice,translate:_tFrag});
   const mediaSource=document.getElementById('pdpMediaSource');if(mediaSource)mediaSource.textContent=ProductWorlds.publisherReferenceFor(s)?(_isEn()?'Publisher reference with presentation motion':'صورة مرجعية من الناشر مع حركة عرض'):(_isEn()?'Service motion illustration':'عرض موشن توضيحي للخدمة');
-  ['srvTabImgBtn','srvTabVidBtn','srvTabDemoBtn','srvTabMotionBtn'].forEach(btn=>document.getElementById(btn)?.classList.toggle('active',btn==='srvTabMotionBtn'));
+  setPdpMediaSelection('srvTabMotionBtn');
 }
 
 function playSrvDemoVideo(ytId, label) {
@@ -3675,6 +3660,7 @@ function openSrvModal(id, updateHash = true) {
   window.ProductDetailMedia?.stop();
   window.ProductWorlds?.stopMotion();
   window.MotionGallery?.suspend();
+  const previousPdpId=_CURRENT_PDP_ID;
   _CURRENT_PDP_ID = String(id || '').trim();
   const pdp = document.getElementById('productDetailPage');
   const home = document.getElementById('storeHomeWrap');
@@ -3725,6 +3711,7 @@ function openSrvModal(id, updateHash = true) {
   const cleanDesc = _stripRawHtml(s.description || '') ? String(s.description || '').replace(/<\s*br\s*\/?>/gi, '\n').replace(/<\/\s*(?:blockquote|p|div|li)\s*>/gi, '\n').replace(/<[^>]+>/g, '').trim() : (en ? 'See the plan details below.' : 'راجع تفاصيل الباقة الموضحة أدناه.');
   if (pdp && home) {
     const fromCatalog=home.style.display!=='none';
+    const newPdp=fromCatalog||previousPdpId!==String(s.id)||!pdp.querySelector('#pdpTitle');
     if(fromCatalog) _catalogReturn={y:window.scrollY,id:String(s.id),search:document.activeElement?.id==='srvSearchInput'};
     home.style.display = 'none';
     pdp.style.display = 'block';
@@ -3732,9 +3719,9 @@ function openSrvModal(id, updateHash = true) {
     pdp.innerHTML = `
       <div class="pdp-breadcrumb-row">
         <div class="pdp-breadcrumb">
-          <button type="button" class="btn btn-ghost" style="padding:6px 13px; font-size:12px;" onclick="closeProductDetailPage()">${en ? '← Back to Store' : '← العودة للمتجر'}</button>
+          <button type="button" class="btn btn-ghost pdp-back-action" style="padding:6px 13px; font-size:12px;" onclick="closeProductDetailPage()">${en ? '← Back to Store' : '← العودة للمتجر'}</button>
           <span>/</span><button type="button" style="background:none;border:none;padding:0;color:var(--accent-2);font:inherit;cursor:pointer;font-weight:700;" onclick="closeProductDetailPage();selectCategory(${inlineJsArg(s.cat_label || 'ALL')});scrollToCatalog();">${escapeHtml(_tCat(s.cat_label || 'الخدمات'))}</button>
-          <span>/</span><b style="color:var(--text);">${escapeHtml(s.name)}</b>
+          <span class="pdp-crumb-sep">/</span><b class="pdp-crumb-current" style="color:var(--text);">${escapeHtml(s.name)}</b>
         </div>
         <div class="pdp-top-actions">
           <button type="button" id="pdpWishBtn" class="btn btn-ghost" style="padding:5px 11px; font-size:12px; ${inWish ? 'border-color:rgba(244,63,94,0.6);' : ''}" onclick="toggleWishlist(${inlineJsArg(s.id)}, event)">${inWish ? (en ? '❤️ Saved' : '❤️ في المفضلة') : (en ? '🤍 Wishlist' : '🤍 المفضلة')}</button>
@@ -3759,12 +3746,12 @@ function openSrvModal(id, updateHash = true) {
           <div id="srvMediaStage" class="media-stage">
             <img width="1200" height="675" src="${escapeAttr(initialImage)}" onclick="openImgLightbox(this.src)" onerror="if(!this.dataset.triedFb){this.dataset.triedFb='1';this.src=${inlineJsArg(mainFallback)};}else{this.onerror=null;this.src='/hero_ai.jpg';}" alt="${escapeAttr(s.image_alt || s.name)}">
           </div>
-          <div class="media-switch-bar">
-            <button type="button" id="srvTabImgBtn" class="media-tab-btn active" onclick="setSrvStageImage(${inlineJsArg(initialImage)}, '${en ? 'Product Preview' : 'معاينة المنتج'}')">${en ? 'Image' : 'الصورة'}</button>
-            ${localClip ? `<button type="button" id="srvTabVidBtn" class="media-tab-btn" onclick="showProductDetailClip(${inlineJsArg(s.id)})">${en?'Product video':'فيديو الخدمة'}</button>` : demo ? `<button type="button" id="srvTabVidBtn" class="media-tab-btn" onclick="openVideoModal(${inlineJsArg(s.id)}, event)">${demo.verified ? (en ? 'Manufacturer Video' : 'فيديو الشركة المصنّعة') : (en ? 'Video preview' : 'معاينة فيديو')}</button>` : ''}
-            <button type="button" id="srvTabDemoBtn" class="media-tab-btn" onclick="showSrvInteractiveDemo(${inlineJsArg(s.id)})">${en ? 'Interactive Specs' : 'عرض المواصفات'}</button>
-            <button type="button" id="srvTabMotionBtn" class="media-tab-btn" onclick="showSrvProductMotion(${inlineJsArg(s.id)})">${en ? 'Motion preview' : 'معاينة موشن'}</button>
-            <button type="button" class="media-tab-btn" onclick="openImgLightbox(${inlineJsArg(mainImg)})">${en ? 'Zoom' : 'تكبير الصورة'}</button>
+          <div class="media-switch-bar" role="group" aria-label="${en?'Product media options':'خيارات وسائط المنتج'}">
+            <button type="button" id="srvTabImgBtn" class="media-tab-btn active" aria-pressed="true" onclick="setSrvStageImage(${inlineJsArg(initialImage)}, '${en ? 'Product Preview' : 'معاينة المنتج'}')"><svg class="ss-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 4 4 4-5 5 6"/></svg><span>${en ? 'Image' : 'صورة'}</span></button>
+            ${localClip ? `<button type="button" id="srvTabVidBtn" class="media-tab-btn" aria-pressed="false" onclick="showProductDetailClip(${inlineJsArg(s.id)})"><svg class="ss-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/></svg><span>${en?'Video':'فيديو'}</span></button>` : demo ? `<button type="button" id="srvTabVidBtn" class="media-tab-btn" aria-pressed="false" onclick="openVideoModal(${inlineJsArg(s.id)}, event)"><svg class="ss-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/></svg><span>${en?'Video':'فيديو'}</span></button>` : ''}
+            <button type="button" id="srvTabDemoBtn" class="media-tab-btn" aria-pressed="false" onclick="showSrvInteractiveDemo(${inlineJsArg(s.id)})"><svg class="ss-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>${en ? 'Specs' : 'مواصفات'}</span></button>
+            <button type="button" id="srvTabMotionBtn" class="media-tab-btn" aria-pressed="false" onclick="showSrvProductMotion(${inlineJsArg(s.id)})"><svg class="ss-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8"/><path d="m10 8 5 4-5 4zM2 12h2m16 0h2"/></svg><span>${en ? 'Motion' : 'موشن'}</span></button>
+            <button type="button" class="media-tab-btn" onclick="openImgLightbox(${inlineJsArg(mainImg)})"><svg class="ss-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M10 7v6m-3-3h6"/></svg><span>${en ? 'Zoom' : 'تكبير'}</span></button>
           </div>
           <div id="srvGalleryThumbs" class="gallery-thumbs pdp-thumbs" role="group" aria-label="${en?'Product media':'وسائط المنتج'}">
             ${localClip?`<button type="button" class="pdp-thumb" data-media-kind="clip" aria-label="${en?'Watch product video':'مشاهدة فيديو الخدمة'}" onclick="showProductDetailClip(${inlineJsArg(s.id)},this)"><img src="/assets/service-demos/${localClip}.webp" alt="" loading="lazy"><span>${en?'Video':'فيديو'}</span></button>`:''}
@@ -3855,7 +3842,7 @@ function openSrvModal(id, updateHash = true) {
     `;
     if(localClip)showProductDetailClip(s.id);
     const detailLogo=pdp.querySelector('.pdp-product-name img');if(detailLogo&&window.ProductWorlds)detailLogo.src=ProductWorlds.logoFor(s,u=>_assetUrl(u,'/bot_logo.png'));
-    if(fromCatalog){window.scrollTo({top:0,behavior:'instant'});document.getElementById('pdpTitle')?.focus({preventScroll:true});}
+    if(newPdp){window.scrollTo({top:0,behavior:'instant'});document.getElementById('pdpTitle')?.focus({preventScroll:true});window.requestAnimationFrame?.(()=>{if(_CURRENT_PDP_ID!==String(s.id))return;const title=document.getElementById('pdpTitle'),nav=document.querySelector('.navbar');if(title&&nav&&title.getBoundingClientRect().top<nav.getBoundingClientRect().bottom&&window.scrollY>0)window.scrollTo({top:0,behavior:'instant'});});}
     loadProductReviews(s.id);
     _refreshLucideIcons();
     if (en && typeof applySiteLang === 'function') applySiteLang('en');

@@ -24,7 +24,7 @@ const warranty=pdp.querySelector('#pdpTab_warranty');w.switchPdpSpecTab('warrant
 let clip=pdp.querySelector('video.pdp-motion-video');assert(clip);assert(!clip.hasAttribute('src'));assert(clip.muted&&clip.playsInline&&!clip.controls);
 observer([{target:observed,isIntersecting:true,intersectionRatio:.7}]);assert.match(clip.getAttribute('src'),/chatgpt\.webm$/);
 const thumb=pdp.querySelector('.pdp-thumb:not([data-media-kind])');w.setSrvStageImage('/assets/service-reference/chatgpt.webp','Test',thumb);assert(!pdp.querySelector('video'));assert(thumb.classList.contains('active'));
-w.showProductDetailClip('chat');assert(pdp.querySelector('video'));w.addToCart('chat');w.openCartDrawer();
+w.showProductDetailClip('chat');assert(pdp.querySelector('video'));assert.equal(d.getElementById('srvTabVidBtn').getAttribute('aria-pressed'),'true');assert.equal(d.getElementById('srvTabImgBtn').getAttribute('aria-pressed'),'false');w.addToCart('chat');w.openCartDrawer();
 assert(d.getElementById('cartDrawerOverlay').classList.contains('open'));assert(d.querySelector('.cart-drawer').getAttribute('role')==='dialog');assert(d.body.classList.contains('cart-open'));
 assert.equal(d.getElementById('cartSubtotalTxt').textContent,'480 EGP');assert.equal(d.getElementById('cartGrandTotalTxt').textContent,'480 EGP');assert.match(d.querySelector('.cart-item-copy small').textContent,/30 days.*25 days/);assert(!d.getElementById('cartCheckoutBtn').disabled);assert(w.ProductDetailMedia.state().suspended);
 w.updateCartQty('chat',1);assert.equal(d.getElementById('cartGrandTotalTxt').textContent,'960 EGP');w.APPLIED_COUPON={percent:10};w.renderCartDrawer();assert.equal(d.getElementById('cartGrandTotalTxt').textContent,'864 EGP');

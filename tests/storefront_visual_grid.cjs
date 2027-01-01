@@ -163,9 +163,21 @@ const sizes=[320,360,390,430,768,1024,1366];
     const list=await inspect();assert.equal(list.gridMode,false);assert.deepEqual(list.bad,[],label+' list '+list.bad.join(','));
     await page.locator('#viewGridBtn').click();assert.equal((await inspect()).gridMode,true);
    }
+   // Open an actual product from the scrolled catalogue, not just a static HTML mock.
+   await page.locator('#servicesGrid .p-card .ss-detail-action').first().click();
+   await page.waitForFunction(()=>document.body.classList.contains('pdp-open')&&document.getElementById('pdpTitle')?.getBoundingClientRect().top>=document.querySelector('.navbar').getBoundingClientRect().bottom-2,null,{timeout:10000});
+   const detail=await page.evaluate(()=>{
+     const r=e=>e.getBoundingClientRect(),p=document.getElementById('productDetailPage'),bar=p.querySelector('.media-switch-bar'),stage=r(p.querySelector('.media-stage')),pr=r(p.querySelector('.pdp-mobile-purchase')),title=r(p.querySelector('#pdpTitle')),nav=r(document.querySelector('.navbar')),spec=p.querySelector('.pdp-spec-tabs');
+     const controls=[...bar.querySelectorAll('button')],bounds=r(bar);
+     return {title: title.top>=nav.bottom-2,ratio:stage.width/stage.height,overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth,p.scrollWidth-p.clientWidth),buttons:controls.every(b=>{const a=r(b);return a.width>=43.5&&a.height>=43.5&&a.left>=bounds.left-2&&a.right<=bounds.right+2}),active:controls.filter(b=>b.getAttribute('aria-pressed')==='true').length,barOverflow:bar.scrollWidth-bar.clientWidth,specOverflow:spec.scrollWidth-spec.clientWidth,sticky:Math.abs(pr.bottom-innerHeight)<=2&&pr.width>=innerWidth-2};
+   });
+   assert(detail.title&&Math.abs(detail.ratio-16/9)<.06&&detail.overflow<=2&&detail.buttons&&detail.active===1&&detail.barOverflow<=2,label+' PDP geometry '+JSON.stringify(detail));
+   if(width<=760)assert(detail.sticky&&detail.specOverflow<=2,label+' mobile PDP footer/tabs '+JSON.stringify(detail));
+   await page.locator('#srvTabImgBtn').click();assert.equal(await page.locator('#srvTabImgBtn').getAttribute('aria-pressed'),'true');assert.equal(await page.locator('#srvMediaStage>img').count(),1);
+   if(width===390&&lang==='ar'&&mode==='dark'){await page.locator('#pdpTab_warranty').click();assert.equal(await page.locator('#pdpTab_warranty').getAttribute('aria-selected'),'true');assert(await page.locator('#pdpSpecPane_warranty').isVisible());}
    await context.close();checks++;
    console.log('Visual Grid geometry:',label,'PASS',standard.count+' cards');
   }
  } finally {await browser.close();}
- console.log('Visual Grid isolated fixture:',checks+' responsive RTL/LTR theme cases; all catalogue products, card sizing, media framing, corner logo placement, price/control placement, 44px targets, Graphite/Cobalt day/night contrast, compact category chips/header/dock, grouped checkout controls and product menus.');
+ console.log('Visual Grid isolated fixture:',checks+' responsive RTL/LTR theme cases; all catalogue products, card sizing, media framing, corner logo placement, price/control placement, 44px targets, Graphite/Cobalt day/night contrast, compact category chips/header/dock, grouped checkout controls, product menus and actual PDP navigation/media geometry.');
 })().catch(e=>{console.error(e);process.exitCode=1});
