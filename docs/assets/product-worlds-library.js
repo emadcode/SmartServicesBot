@@ -7,7 +7,7 @@ const el=(tag,cls,txt)=>{const node=d.createElement(tag);if(cls)node.className=c
 const label=(x,translate)=>String(translate(x)).replace(/^[\u2600-\u27BF\u{1F300}-\u{1FAFF}\s]+/u,'');
 function setHeading(category,en,translate){
  const heading=d.getElementById('shelfPageHeading');if(!heading)return;
- heading.textContent=category==='ALL'?(en?'Find your next subscription':'اكتشف اشتراكك القادم'):label(category,translate);
+ heading.textContent=category==='ALL'?(en?'Popular Services on SmartServices':'الخدمات الشائعة على SmartServices'):label(category,translate);
 }
 function syncDemoState(){const demo=d.getElementById('shelfDemo'),button=d.getElementById('shelfDemoButton');if(demo&&button)button.setAttribute('aria-expanded',String(demo.open));}
 function setReady(ready){const demo=d.getElementById('shelfDemo'),button=d.getElementById('shelfDemoButton'),hero=d.getElementById('aiStudioHero');const available=ready&&hero?.style.display!=='none';if(demo){demo.hidden=!available;if(!available)demo.open=false;}if(button)button.hidden=!available;syncDemoState();}

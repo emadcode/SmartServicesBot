@@ -24,17 +24,17 @@ const sizes=[320,360,390,430,768,1024,1366];
    // chapters, independent product details and no extra autoplay videos.
    const deck=await page.evaluate(()=>{
      const panel=document.querySelector('.motion-deck'),stage=panel?.querySelector('.deck-stage'),
-       screen=stage?.querySelector('.gallery-screen'),info=stage?.querySelector('.gallery-info'),
+       screen=stage?.querySelector('.gallery-screen'),info=panel?.querySelector('.gallery-info'),
        rail=panel?.querySelector('.deck-chapters'),tabs=[...(rail?.querySelectorAll('.gallery-tab')||[])];
      if(!screen||!info||!rail)return null;
-     const rect=e=>e.getBoundingClientRect(),a=rect(screen),b=rect(info),c=rect(rail);
+     const rect=e=>e.getBoundingClientRect(),a=rect(screen),b=rect(info),c=rect(rail),heading=rect(stage.querySelector('.world-top'));
      return {count:panel.querySelectorAll('.gallery-cell').length,ratio:a.width/a.height,
        videos:panel.querySelectorAll('video').length,selected:tabs.filter(t=>t.getAttribute('aria-current')==='true').length,
        targets:tabs.every(t=>rect(t).width>=44&&rect(t).height>=44),overlap:Math.min(a.right,b.right)-Math.max(a.left,b.left)>2&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>2,
-       railBelow:c.top>=rect(stage).bottom-2,clip:panel.scrollWidth-panel.clientWidth,
+       railBelow:c.top>=rect(stage).bottom-2&&b.top>=rect(panel.querySelector('.deck-navigation')).bottom-2,clip:panel.scrollWidth-panel.clientWidth,heroCopy:innerWidth<=760?heading.bottom<=a.top+2:Math.min(heading.right,a.right)-Math.max(heading.left,a.left)<=2,
        chapters:tabs.length};
    });
-   assert(deck&&deck.count===1&&deck.videos<=1&&Math.abs(deck.ratio-16/9)<.05&&deck.selected===1&&deck.targets&&!deck.overlap&&deck.railBelow&&deck.clip<=2&&deck.chapters>1, 'Motion Deck geometry '+width+' '+lang+' '+mode+' '+JSON.stringify(deck));
+   assert(deck&&deck.count===1&&deck.videos<=1&&Math.abs(deck.ratio-16/9)<.05&&deck.selected===1&&deck.targets&&!deck.overlap&&deck.railBelow&&deck.heroCopy&&deck.clip<=2&&deck.chapters>1, 'Motion Deck geometry '+width+' '+lang+' '+mode+' '+JSON.stringify(deck));
    if(width===390&&lang==='ar'&&mode==='dark'){
      const chapter=page.locator('.motion-deck .gallery-tab').nth(1);
      await chapter.click();
@@ -103,11 +103,13 @@ const sizes=[320,360,390,430,768,1024,1366];
    assert.equal(standard.dir,lang==='ar'?'rtl':'ltr',label);
    assert.deepEqual(standard.bad,[],label+' '+JSON.stringify(standard.bad.slice(0,5)));
    assert(standard.overflow<=2,label+' overflow '+standard.overflow);
-   const expected=width<360?1:width<=760?2:width<=1100?3:4;
+   const expected=width<=760?1:width<=900?2:width<=1199?3:4;
    assert(standard.columns.length>0&&standard.columns.every(n=>n===expected),label+' columns '+standard.columns);
    assert(standard.sizes.every(n=>n<=2),label+' unequal card heights '+standard.sizes);
    // Product artwork and controls are intact; test accessible menu on the actual first card.
    const card=page.locator('#servicesGrid .p-card').first();
+   assert(await card.locator('.deck-card-qty').count()===1,label+' quantity selector');
+   assert(await card.locator('.deck-product-logo').count()===1,label+' product logo');
    await card.locator('.p-more summary').click();
    assert(await card.locator('.p-tools').isVisible(),label+' actions');
    const menu=await card.locator('.p-tools').boundingBox(),cb=await card.boundingBox();
