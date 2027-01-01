@@ -1416,7 +1416,7 @@ def save_web_order(order_id, order_data):
         if isinstance(order_data, dict) and str(order_data.get('status') or '').lower() == 'completed':
             uid = order_data.get('user_id') or order_data.get('telegram_id')
             if uid:
-                _award_referral_on_first_order(uid)
+                _award_referral_on_first_order(uid, order_id, channel='website')
             if not order_data.get('_archive_logged'):
                 with DB_LOCK:
                     order_data['_archive_logged'] = True
@@ -6282,6 +6282,7 @@ def public_checkout_api():
             "governorate_code": confirmed_gov_code,
             "order_id": order_id,
             "telegram_id": telegram_id or sender_phone or "Guest",
+            "referral_customer_id": telegram_id if is_session_enforced() and telegram_id.isdigit() else "",
             "customer_name": customer_name or "عميل المتجر",
             "customer_contact": sender_phone,
             "sender_phone": sender_phone,
@@ -15616,6 +15617,8 @@ def admin_api_order_status():
             _srv_id = str((_first_item or {}).get('id') or (wo.get('service_id') if isinstance(wo, dict) else '') or '')
             _srv_nm = str((_first_item or {}).get('name') or (wo.get('service_name') if isinstance(wo, dict) else '') or '')
             _mark_order_delivered_for_review(oid, target_uid, _srv_id, _srv_nm)
+            if _referral_pending_status(prev_status):
+                _award_referral_on_first_order(target_uid, oid, channel='telegram')
         try:
             s_lbl = (wo.get('items_summary') or wo.get('service_name') or 'Order') if wo else oid
             log_order_to_archive_group(
@@ -19422,14 +19425,18 @@ def _continue_mgstore_order_poll(user_id, request_id, service_id, service_name, 
             return
 
         if st == 'completed' or (deliv is not None and deliv != [] and deliv != ''):
+            reward_transition = False
             with DB_LOCK:
                 for o in USER_ORDERS.get(str(user_id), []):
                     if o.get('order_id') == request_id:
+                        reward_transition = _referral_pending_status(o.get('status'))
                         o['delivery'] = deliv
                         o['status'] = 'completed'
                         if api_oid:
                             o['api_order_id'] = api_oid
                 _save_user_orders()
+            if reward_transition:
+                _award_referral_on_first_order(user_id, request_id, channel='telegram')
             _log_live_activity(str(user_id), "🛍️ عملية بيع مكتملة", f"{service_name} — {price_egp} EGP", level="info")
             _request_live_bot_data_sync()
             deliv_txt = _format_delivery_text(deliv, lang)
@@ -20425,39 +20432,123 @@ def process_pending_referral(user_id, from_verify_btn=False):
         pass
     return True, "activated"
 
-def _award_referral_on_first_order(user_id):
-    """صرف مكافأة الدعوة (5 جنيه) للداعي تلقائياً عند إتمام العميل المدعو لأول طلب له فقط."""
-    uid_str = str(user_id)
-    bonus = float(PRICE_SETTINGS.get('referral_bonus', 5.0))
-    if bonus <= 0:
+def _referral_pending_status(status):
+    return str(status or '').strip().lower() in ('pending', 'processing', 'manual', 'accepted', 'queued', 'paid', 'ready')
+
+
+def _referral_purchase_recorded(uid_str, order_id, amount):
+    """Require a positive, completed, owner-bound purchase ledger entry."""
+    rows = load_json_file(TRANSACTIONS_FILE, [])
+    return isinstance(rows, list) and any(
+        isinstance(row, dict)
+        and str(row.get('user_id') or '') == uid_str
+        and str(row.get('order_id') or '') == order_id
+        and row.get('type') == 'purchase'
+        and str(row.get('status') or '').lower() == 'completed'
+        and finite_cent_amount(row.get('amount')) == amount
+        for row in rows
+    )
+
+
+def _referral_eligible_purchase(uid_str, order_id, channel):
+    """Read persisted orders. Never qualify top-ups, free, reversed or off-bot records."""
+    if channel == 'telegram':
+        matches = [o for o in USER_ORDERS.get(uid_str, []) if isinstance(o, dict)
+                   and str(o.get('order_id') or '') == order_id]
+        if len(matches) != 1 or matches[0].get('source') != 'telegram_bot':
+            return False
+        order = matches[0]
+        amount = finite_cent_amount(order.get('price'))
+    elif channel == 'website':
+        order = WEB_ORDERS.get(order_id)
+        if (not isinstance(order, dict) or order.get('is_off_bot')
+                or order.get('order_source') == 'external_manual'
+                or str(order.get('telegram_id') or '') != uid_str
+                or str(order.get('order_id') or '') != order_id):
+            return False
+        amount = finite_cent_amount(order.get('total_amount'))
+    else:
         return False
-    ref_uid = None
-    ref_cnt = 0
-    ref_bal = 0.0
-    with DB_LOCK:
-        db = load_db()
-        u = db.get(uid_str)
-        if not u:
-            return False
-        ref_uid = u.get('referred_by')
-        if not ref_uid or u.get('ref_bonus_paid') or ref_uid not in db or ref_uid == uid_str:
-            return False
-        u['ref_bonus_paid'] = True
-        db[ref_uid]['referrals_count'] = int(db[ref_uid].get('referrals_count', 0)) + 1
-        db[ref_uid]['referral_earnings'] = round(float(db[ref_uid].get('referral_earnings', 0.0)) + bonus, 2)
-        db[ref_uid]['balance'] = round(float(db[ref_uid].get('balance', 0.0)) + bonus, 2)
-        save_db(db)
-        ref_cnt = db[ref_uid]['referrals_count']
-        ref_bal = db[ref_uid]['balance']
+    status = str(order.get('status') or '').strip().lower()
+    completed = status in ('completed', 'delivered') or (
+        channel == 'telegram' and status in ('done', 'success') and bool(_extract_delivery_plain(order.get('delivery')))
+    )
+    if (amount is None or not completed or order.get('refunded_at') or order.get('refund_amount')):
+        return False
+    if channel == 'telegram' or order.get('payment_method') == 'wallet':
+        return _referral_purchase_recorded(uid_str, order_id, amount)
+    if order.get('payment_method') == 'paymob':
+        return bool(order.get('paymob_tx_id') and order.get('paid_at'))
+    # A completed transfer order is owner-approved by the existing checkout flow.
+    # Require an authenticated Telegram account bound when that order was created.
+    return (order.get('payment_method') in ('vodafone', 'instapay', 'orange', 'etisalat', 'we', 'bank')
+            and str(order.get('referral_customer_id') or '') == uid_str)
+
+
+def _award_referral_on_first_order(user_id, order_id, *, channel):
+    """Persist one wallet reward per verified referral, only for a real completed purchase."""
+    uid_str = str(user_id)
+    order_id = str(order_id or '')
+    bonus = finite_cent_amount(PRICE_SETTINGS.get('referral_bonus', 5.0))
+    if not uid_str.isdigit() or not order_id or bonus is None:
+        return False
     try:
-        bot.send_message(
-            int(ref_uid),
-            f"🎁 **مبروك! أتم صديقك أول طلب له بنجاح!**\n\n"
-            f"💰 تم إضافة هدية الدعوة **`+{bonus} EGP`** لرصيدك فوراً!\n"
-            f"👥 إجمالي دعواتك المكتملة: **{ref_cnt}**\n"
-            f"💼 رصيدك الحالي: `{ref_bal} EGP`",
-            parse_mode="Markdown"
-        )
+        with DB_LOCK:
+            db = load_db()
+            u = db.get(uid_str)
+            if not isinstance(u, dict):
+                return False
+            ref_uid = str(u.get('referred_by') or '')
+            if (not ref_uid.isdigit() or u.get('ref_bonus_paid') or ref_uid == uid_str
+                    or not isinstance(db.get(ref_uid), dict)
+                    or str(db[ref_uid].get('referred_by') or '') == uid_str):
+                return False
+            if not _referral_eligible_purchase(uid_str, order_id, channel):
+                return False
+            ref = db[ref_uid]
+            prev_bal = finite_cent_amount(ref.get('balance', 0.0), allow_zero=True)
+            earnings = finite_cent_amount(ref.get('referral_earnings', 0.0), allow_zero=True)
+            if prev_bal is None or earnings is None:
+                return False
+            ref_bal = finite_cent_amount(prev_bal + bonus, allow_zero=True)
+            new_earnings = finite_cent_amount(earnings + bonus, allow_zero=True)
+            ref_cnt = int(ref.get('referrals_count', 0)) + 1
+            if ref_bal is None or new_earnings is None:
+                return False
+            # Atomic single-file update ties the one-time marker and wallet credit together.
+            u['ref_bonus_paid'] = True
+            u['ref_bonus_order_id'] = order_id
+            u['ref_bonus_channel'] = channel
+            u['ref_bonus_amount'] = bonus
+            u['ref_bonus_paid_at'] = _format_egypt_time()
+            ref['referrals_count'] = ref_cnt
+            ref['referral_earnings'] = new_earnings
+            ref['balance'] = ref_bal
+            save_db(db)
+            # Storage logs errors instead of raising. Verify the marker and balance before notifying.
+            persisted = load_db()
+            saved_user = persisted.get(uid_str) or {}
+            saved_ref = persisted.get(ref_uid) or {}
+            if (not saved_user.get('ref_bonus_paid') or saved_user.get('ref_bonus_order_id') != order_id
+                    or saved_ref.get('balance') != ref_bal or saved_ref.get('referrals_count') != ref_cnt
+                    or saved_ref.get('referral_earnings') != new_earnings):
+                logger.error("Referral reward not persisted")
+                return False
+    except Exception:
+        logger.exception("Referral reward could not be recorded")
+        return False
+    try:
+        if saved_ref.get('lang') == 'en':
+            msg = (f"🎁 **Your friend completed their first purchase!**\n\n"
+                   f"💰 Wallet reward: `+{bonus:g} EGP`\n"
+                   f"👥 Completed referrals: **{ref_cnt}**\n"
+                   f"💼 Current balance: `{ref_bal:g} EGP`")
+        else:
+            msg = (f"🎁 **مبروك! أتم صديقك أول عملية شراء ناجحة!**\n\n"
+                   f"💰 تمت إضافة مكافأة الدعوة **`+{bonus:g} EGP`** لمحفظتك.\n"
+                   f"👥 إجمالي الدعوات المكتملة: **{ref_cnt}**\n"
+                   f"💼 رصيدك الحالي: `{ref_bal:g} EGP`")
+        bot.send_message(int(ref_uid), msg, parse_mode="Markdown")
     except Exception:
         pass
     return True
@@ -20631,12 +20722,12 @@ def send_welcome(message):
             req_url = _get_required_group_url()
             verify_mk = InlineKeyboardMarkup(row_width=1).add(
                 InlineKeyboardButton("📢 انضم للجروب أولاً", url=req_url),
-                InlineKeyboardButton("✅ تحققت من الانضمام (تفعيل الدعوة)", callback_data="verify_ref_join")
+                InlineKeyboardButton("✅ تحقق من الانضمام", callback_data="verify_ref_join")
             )
             bot.send_message(
                 user_id,
-                f"🎁 **لتفعيل دعوتك واحتساب الهدية لصديقك:**\n"
-                f"يرجى الانضمام إلى جروب المتجر أولاً ثم الضغط على زر التحقق أدناه:\n👉 {req_url}",
+                f"🎁 **لاستكمال شروط الدعوة:**\n"
+                f"انضم إلى جروب المتجر ثم اضغط على زر التحقق أدناه. تُحتسب مكافأة المحفظة لصديقك بعد أول عملية شراء ناجحة لك:\n👉 {req_url}",
                 reply_markup=verify_mk,
                 parse_mode="Markdown"
             )
@@ -20727,14 +20818,14 @@ def handle_verify_ref_join(call):
     user_id = call.message.chat.id
     ok, reason = process_pending_referral(user_id, from_verify_btn=True)
     if ok:
-        try: bot.answer_callback_query(call.id, "✅ تم التحقق وتفعيل الدعوة بنجاح!", show_alert=True)
+        try: bot.answer_callback_query(call.id, "✅ تم التحقق من انضمامك. يتبقى أول شراء ناجح.", show_alert=True)
         except: pass
         try:
-            bot.edit_message_text("🎉 **تم التحقق من انضمامك وتفعيل الدعوة بنجاح!**", user_id, call.message.message_id, parse_mode="Markdown")
+            bot.edit_message_text("✅ **تم التحقق من انضمامك للجروب!**\n\nتُحتسب مكافأة المحفظة لصديقك بعد أول عملية شراء ناجحة لك.", user_id, call.message.message_id, parse_mode="Markdown")
         except Exception:
             pass
     elif reason in ("already_done", "no_pending"):
-        try: bot.answer_callback_query(call.id, "✅ الدعوة مفعلة بالفعل.", show_alert=True)
+        try: bot.answer_callback_query(call.id, "✅ لا توجد دعوة بانتظار التحقق من الانضمام.", show_alert=True)
         except: pass
     elif reason == "admin_required":
         try: bot.answer_callback_query(call.id, "⚠️ تعذر التحقق التلقائي حالياً (يجب أن يكون البوت مشرفاً بالقناة للتحقق).", show_alert=True)
@@ -20965,7 +21056,7 @@ def handle_more_menu(call):
             InlineKeyboardButton("🔌 Reseller API Docs & Key", callback_data="reseller_api_docs"),
             InlineKeyboardButton("📰 Digital Services News", callback_data="tech_news"),
             InlineKeyboardButton(curr_btn_txt, callback_data="toggle_currency"),
-            InlineKeyboardButton("🎁 Referral Link (+5 EGP)", callback_data="ref_menu"),
+            InlineKeyboardButton("🎁 Referral Link & Rewards", callback_data="ref_menu"),
             InlineKeyboardButton("💳 Top Up Balance", callback_data="start_recharge"),
             InlineKeyboardButton("🔙 Back to Home", callback_data="back_welcome")
         )
@@ -20977,7 +21068,7 @@ def handle_more_menu(call):
             InlineKeyboardButton("🔌 واجهة الموزعين والتجار API", callback_data="reseller_api_docs"),
             InlineKeyboardButton("📰 أخبار وأسعار الخدمات الرقمية", callback_data="tech_news"),
             InlineKeyboardButton(curr_btn_txt, callback_data="toggle_currency"),
-            InlineKeyboardButton("🎁 رابط الدعوة (هدية 5 جنيه)", callback_data="ref_menu"),
+            InlineKeyboardButton("🎁 رابط الدعوة والمكافآت", callback_data="ref_menu"),
             InlineKeyboardButton("💳 شحن الرصيد", callback_data="start_recharge"),
             InlineKeyboardButton("🔙 رجوع للرئيسية", callback_data="back_welcome")
         )
@@ -21115,7 +21206,7 @@ def handle_back_welcome(call):
     send_welcome_card(call.message.chat.id, user.get('balance', 0.0), lang=user.get('lang', 'ar'))
 
 def show_referral_panel(chat_id):
-    """توليد وعرض رابط الدعوة الخاص بالمستخدم مع شرط دخول الجروب قبل احتساب الهدية."""
+    """عرض رابط الدعوة وشروط احتساب مكافأة المحفظة بعد أول شراء ناجح."""
     lang, _ = get_user_lang_curr(chat_id)
     user = get_user(chat_id)
     ref_count = int(user.get('referrals_count', 0))
@@ -21128,11 +21219,15 @@ def show_referral_panel(chat_id):
         txt = (
             f"🎁 **Referral Link & Rewards**\n"
             f"━━━━━━━━━━━━━━━━━━━━━\n"
-            f"💰 **Reward per Invite:** **`{bonus} EGP`** added automatically!\n"
-            f"👥 **Accepted Invites:** `{ref_count}`\n"
+            f"💰 **Wallet reward per completed referral:** `{bonus:g} EGP`\n"
+            f"👥 **Completed referrals:** `{ref_count}`\n"
             f"💵 **Total Earnings:** `{ref_earn} EGP`\n\n"
             f"🔗 **Your Referral Link (tap to copy):**\n`{ref_link}`\n\n"
-            f"⚠️ **Requirement:** Friend must join:\n👉 {req_grp_url}"
+            f"📋 **How to qualify:**\n"
+            f"1. Your friend opens the bot using your referral link.\n"
+            f"2. They join the required group: {req_grp_url}\n"
+            f"3. They complete their first successful purchase.\n\n"
+            f"⚠️ Joining alone or topping up a wallet does not count. The wallet reward is earned only after the first successful purchase, once per referred friend."
         )
         mk = InlineKeyboardMarkup(row_width=1).add(
             InlineKeyboardButton("📢 Join Required Group", url=req_grp_url),
@@ -21141,13 +21236,17 @@ def show_referral_panel(chat_id):
         )
     else:
         txt = (
-            f"🎁 **مولد روابط الدعوة والمكافآت**\n"
+            f"🎁 **ادعُ أصدقاءك واكسب مكافآت**\n"
             f"━━━━━━━━━━━━━━━━━━━━━\n"
-            f"💰 **هدية كل دعوة:** **`{bonus} EGP`** تضاف تلقائياً لمحفظتك!\n"
-            f"👥 **عدد الدعوات المقبولة:** `{ref_count}`\n"
+            f"💰 **مكافأة كل دعوة مكتملة:** `{bonus:g} EGP` في محفظتك\n"
+            f"👥 **عدد الدعوات المكتملة:** `{ref_count}`\n"
             f"💵 **إجمالي أرباح الدعوات:** `{ref_earn} EGP`\n\n"
             f"🔗 **رابط الدعوة الخاص بك (اضغط للنسخ):**\n`{ref_link}`\n\n"
-            f"⚠️ **شرط قبول الدعوة:** لا تُحتسب الهدية إلا بعد انضمام المدعو إلى جروب:\n👉 {req_grp_url}"
+            f"📋 **شروط قبول الدعوة:**\n"
+            f"1. صديقك يدخل البوت من خلال رابط دعوتك.\n"
+            f"2. ينضم إلى الجروب المطلوب: {req_grp_url}\n"
+            f"3. يُتم أول عملية شراء ناجحة.\n\n"
+            f"⚠️ دخول البوت أو الانضمام للجروب أو شحن الرصيد وحده لا يكفي. تُحتسب الدعوة وتُستحق مكافأة المحفظة بعد أول شراء ناجح لصديقك، مرة واحدة فقط."
         )
         mk = InlineKeyboardMarkup(row_width=1).add(
             InlineKeyboardButton("📢 رابط الجروب المطلوب", url=req_grp_url),
@@ -27801,8 +27900,10 @@ def fetch_order_delivery_cb(call):
             if deliv:
                 with DB_LOCK:
                     updated_ord = None
+                    reward_transition = False
                     for o in USER_ORDERS.get(str(chat_id), []):
                         if isinstance(o, dict) and str(o.get('order_id') or '') == req_id:
+                            reward_transition = _referral_pending_status(o.get('status'))
                             o['delivery'] = deliv
                             o['status'] = st or 'completed'
                             if api_oid:
@@ -27813,6 +27914,8 @@ def fetch_order_delivery_cb(call):
                 if updated_ord is None:
                     bot.send_message(chat_id, "Order unavailable." if lang == "en" else "⚠️ الطلب غير موجود في حسابك.")
                     return
+                if reward_transition:
+                    _award_referral_on_first_order(chat_id, req_id, channel='telegram')
                 card_html = _build_order_receipt_html(updated_ord, lang=lang)
                 support_user = ADMIN_USERNAME.strip().lstrip('@')
                 support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
@@ -28000,7 +28103,7 @@ def basic_buttons(message):
         lang_btn = mk_inline_btn("🌐 English ($ USD)" if lang == 'ar' else "🌐 العربية (EGP)", 'menu_lang', style=None, callback_data="toggle_lang")
         markup = InlineKeyboardMarkup(row_width=2).add(
             mk_inline_btn("💳 Top Up Wallet" if lang == 'en' else "💳 شحن المحفظة / إيداع", 'menu_topup', style="success", callback_data="start_recharge"),
-            mk_inline_btn("🎁 Invite Friend (+5 EGP)" if lang == 'en' else "🎁 دعوة صديق (+5 EGP)", 'menu_referrals', style=None, callback_data="ref_menu"),
+            mk_inline_btn("🎁 Invite a Friend" if lang == 'en' else "🎁 ادعُ صديقًا", 'menu_referrals', style=None, callback_data="ref_menu"),
             mk_inline_btn("📦 My Orders" if lang == 'en' else "📦 سجل طلباتي واشتراكاتي", 'menu_orders', style=None, callback_data="my_orders_cb"),
             lang_btn,
             mk_inline_btn("💬 Support" if lang == 'en' else "💬 الدعم (تأخر الرصيد)", 'menu_support', style=None, url=support_url)
@@ -29773,6 +29876,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 seq_num = len(USER_ORDERS[uid_str])
                 _save_user_orders()
             _record_purchase_transaction(uid_str, unique_request_id, price_egp, f"Order ({service_name[:40]})", remaining_bal)
+            _award_referral_on_first_order(uid_str, unique_request_id, channel="telegram")
             _log_live_activity(uid_str, "🛍️ عملية بيع", f"{service_name} — {price_egp} EGP", level="info")
             _award_loyalty_points(uid_str, price_egp, reason=f"order_{unique_request_id}")
             _record_campaign_sale(uid_str, price_egp)
@@ -29906,7 +30010,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 "balance_after": remaining_bal,
                 "link": activation_link,
                 "delivery": delivery,
-                "status": order_status or 'completed',
+                "status": order_status or ('processing' if still_processing else 'completed'),
                 "date": _format_egypt_time(time.time())[:16],
                 "source": "telegram_bot",
             }
@@ -29920,6 +30024,7 @@ def execute_mgstore_order(user_id, username, selected, customer_input=None, msg_
                 seq_num = len(USER_ORDERS[uid_str])
                 _save_user_orders()
             _record_purchase_transaction(uid_str, unique_request_id, price_egp, f"Order ({service_name[:40]})", remaining_bal)
+            _award_referral_on_first_order(uid_str, unique_request_id, channel="telegram")
 
             _log_live_activity(uid_str, "🛍️ عملية بيع", f"{service_name} — {price_egp} EGP", level="info")
             _award_loyalty_points(uid_str, price_egp, reason=f"order_{unique_request_id}")
@@ -30386,6 +30491,7 @@ def handle_web_wallet_confirm(call):
         })
     web_desc = ", ".join(str(it.get('name') or 'خدمة') for it in items)[:40]
     _record_purchase_transaction(tg_id, order_id, final_amount, f"Web Order ({web_desc})", remaining_bal)
+    _award_referral_on_first_order(tg_id, order_id, channel="website")
     _award_loyalty_points(tg_id, final_amount, reason=f"web_{order_id}")
     _record_campaign_sale(tg_id, final_amount)
     if items:
