@@ -1,0 +1,5 @@
+GSAP 3.13.0, Copyright 2025 GreenSock. All rights reserved.
+Original unmodified dist/gsap.min.js, npm package gsap@3.13.0, verified against official GitHub release tag.
+License: https://gsap.com/standard-license/
+Source: https://github.com/greensock/GSAP/tree/3.13.0
+SHA-256: 96c01b81f44a3290e2b4532f55e2c9534b2adc43273a19f3756b2cb41f0fd0b6

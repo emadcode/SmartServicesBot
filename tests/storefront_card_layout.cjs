@@ -23,7 +23,7 @@ assert.match(out,/\$8\.50 USD/);
 assert.match(out,/\$11\.47 USD/);
 assert.match(out,/plan-duration">1 Month \(30 Days\)/);
 assert.match(out,/p-delivery" dir="auto">Instant Auto Delivery \(Account Credentials\)/);
-assert.match(out,/addToCart\(/);
+assert.match(out,/addToCart\(/);assert.match(out,/class="ss-buy-group"/);assert.match(out,/ss-cart-icon/);assert.match(out,/ss-detail-action/);assert.match(out,/ss-added-icon/);
 assert.match(out,/openSrvModal\(/);
 ctx._isEn=()=>false;ctx.CURRENCY='EGP';ctx.WISHLIST=[];ctx.COMPARE_IDS=[];sample.stock=0;sample.old_price_egp=0;sample.video_show_card=false;
 out=render();
@@ -41,4 +41,13 @@ assert.match(html,/\.p-price-row\s*\{[^}]*grid-template-columns:minmax\(0,1fr\)/
 assert.match(html,/\.media-stage > img\s*\{[^}]*object-fit:contain/);
 assert.match(html,/\.gallery-thumbs img\s*\{[^}]*object-fit:contain/);
 assert.match(html,/env\(safe-area-inset-bottom/);
-console.log('24 storefront card structure, price, state and sizing assertions passed (not browser layout QA).');
+assert(out.indexOf('class="p-media"')<out.indexOf('class="p-meta"'));
+assert.match(html,/class="catalog-workspace"/);
+assert.match(html,/class="catalog-sidebar"/);
+assert(out.indexOf('class="p-btns"')<out.indexOf('class="p-tools"'));
+assert.match(html,/--bg:#101a26/);
+assert.match(html,/--accent:#65b4df/);
+assert.match(html,/\.p-card:hover \.p-media img\{transform:scale\(\.975\)/);
+console.log('29 storefront card structure, price, state and sizing assertions passed (not browser layout QA).');
+
+ctx._isEn=()=>true;ctx.CURRENCY='EGP';ctx.STORE.services=Array.from({length:36},(_,i)=>({...sample,id:'item-'+i,stock:1,name:'ChatGPT plan '+i}));ctx.CATALOG_LIMIT=12;out=render();assert.equal((out.match(/data-service-id=/g)||[]).length,36);console.log('All 36 catalogue services shown without pagination.');
