@@ -91,6 +91,17 @@ const sizes=[320,360,390,430,768,1024,1366];
      return {count:buttons.length,all:buttons.every(b=>b.querySelector('.cat-art-svg')&&!b.querySelector('.cat-brand-mark')&&b.getBoundingClientRect().height>=44),pages:document.documentElement.scrollWidth-innerWidth,active:buttons.filter(b=>b.getAttribute('aria-pressed')==='true').length};
    });
    assert(categoryAudit.count>1&&categoryAudit.all&&categoryAudit.active===1&&categoryAudit.pages<=2,'semantic category rail');
+   if(width<=760){
+     const compact=await page.evaluate(()=>{
+       const rail=document.getElementById('visualCatsGrid'),chips=[...rail.querySelectorAll('.cat-card')],r=e=>e.getBoundingClientRect();
+       const cart=document.querySelector('.nav-actions .btn-cart'),dock=document.querySelector('.mobile-dock'),filter=document.querySelector('.catalog-filter-disclosure summary'),search=document.querySelector('#srvSearchInput');
+       return {chips:chips.every(e=>r(e).height>=43.5&&r(e).height<=48&&getComputedStyle(e).flexDirection==='row'),
+         selected:chips.filter(e=>e.getAttribute('aria-pressed')==='true').length,
+         rail:r(rail).height,cart:r(cart).width,cartHeight:r(cart).height,dockWidth:r(dock).width,dockLeft:r(dock).left,
+         filter:r(filter).height,search:r(search).width,filterWidth:r(filter).width};
+     });
+     assert(compact.chips&&compact.selected===1&&compact.rail<=56&&compact.cart>=43.5&&compact.cart<=48&&compact.cartHeight>=43.5&&Math.abs(compact.dockWidth-width)<=2&&Math.abs(compact.dockLeft)<=2&&compact.filter>=43.5&&compact.filter<=48&&compact.search>compact.filterWidth,'compact mobile controls '+width+' '+lang+' '+mode+' '+JSON.stringify(compact));
+   }
    if(width===390&&lang==='ar'&&mode==='dark'){
      const expand=page.locator('.market-category-expand');
      await expand.click();assert.equal(await expand.getAttribute('aria-expanded'),'true');assert.equal(await page.locator('#visualCatsGrid').evaluate(e=>getComputedStyle(e).display),'grid');
@@ -148,5 +159,5 @@ const sizes=[320,360,390,430,768,1024,1366];
    console.log('Visual Grid geometry:',label,'PASS',standard.count+' cards');
   }
  } finally {await browser.close();}
- console.log('Visual Grid isolated fixture:',checks+' responsive RTL/LTR theme cases; all catalogue products, card sizing, media framing, corner logo placement, price/control placement, 44px targets, action contrast, grouped checkout controls and product menus.');
+ console.log('Visual Grid isolated fixture:',checks+' responsive RTL/LTR theme cases; all catalogue products, card sizing, media framing, corner logo placement, price/control placement, 44px targets, action contrast, compact category chips/header/dock, grouped checkout controls and product menus.');
 })().catch(e=>{console.error(e);process.exitCode=1});
