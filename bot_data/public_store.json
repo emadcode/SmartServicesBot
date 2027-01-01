@@ -56,9 +56,9 @@
             "title": "🚀 باقة صناع المحتوى والذكاء الاصطناعي",
             "description": "ChatGPT + أدوات التصميم والمونتاج معاً",
             "discount_percent": 10,
-            "original_total": 729.81,
-            "discount_amount": 72.98,
-            "bundle_price": 656.83,
+            "original_total": 811.74,
+            "discount_amount": 81.17,
+            "bundle_price": 730.57,
             "items": [
                 {
                     "id": "ext_extp00e123_226",
@@ -67,10 +67,10 @@
                     "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/openai.png"
                 },
                 {
-                    "id": "126",
-                    "name": "Canva Business 3M Coupon",
-                    "price_egp": 349.81,
-                    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/canva.png"
+                    "id": "21",
+                    "name": "Figma Edu 2Year (1MW)",
+                    "price_egp": 431.74,
+                    "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/figma.png"
                 }
             ]
         },
@@ -375,6 +375,42 @@
             "rating_avg": 0.0
         },
         {
+            "id": "21",
+            "name": "Figma Edu 2Year (1MW)",
+            "category": "Figma",
+            "cat_label": "🎨 التصميم والمونتاج",
+            "price_egp": 431.74,
+            "price_usd": 7.64,
+            "old_price_egp": 583,
+            "stock": 20,
+            "sold_count": 0,
+            "delivery_type": "⚡ تسليم تلقائي فوري",
+            "duration": "سنتان (24 شهر)",
+            "warranty": "شهر واحد (30 يوماً)",
+            "is_offer": false,
+            "logo_url": "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/figma.png",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/21.jpg?p=431.74&v=1798798058",
+            "video_url": "https://www.youtube.com/watch?v=Cx2dkpBxst8",
+            "video_provider": "youtube",
+            "video_thumbnail": "https://i.ytimg.com/vi/Cx2dkpBxst8/hqdefault.jpg",
+            "video_title": "Figma Official — Interface & Collaboration Demo",
+            "video_verified": true,
+            "video_status": "verified",
+            "video_show_card": true,
+            "video_show_details": true,
+            "gallery_images": [],
+            "image_alt": "Figma Edu 2Year (1MW)",
+            "feature_badge": "🎨 تصميم UI/UX",
+            "features": [
+                "⚡ تسليم تلقائي فوري",
+                "🛡️ الضمان: شهر واحد (30 يوماً)",
+                "💎 تفعيل ومطابقة فورية عبر البوت"
+            ],
+            "description": "حساب Figma Education جاهز لمدة سنتين، ومزايا الخطة التعليمية المدفوعة مفعّلة بالفعل. التسليم فوري ويمكنك استخدام الحساب بمجرد استلامه.\nالضمان شهر واحد.",
+            "reviews_count": 0,
+            "rating_avg": 0.0
+        },
+        {
             "id": "26",
             "name": "ChatGPT Plus - 1 Month | ضمان 25 يومًا",
             "category": "ChatGPT",
@@ -526,7 +562,7 @@
             "price_egp": 29.0,
             "price_usd": 0.51,
             "old_price_egp": 39,
-            "stock": 277,
+            "stock": 275,
             "sold_count": 21,
             "delivery_type": "⚡ تسليم تلقائي فوري",
             "duration": "باقة فورية",
@@ -598,7 +634,7 @@
             "price_egp": 163.85,
             "price_usd": 2.9,
             "old_price_egp": 221,
-            "stock": 320,
+            "stock": 319,
             "sold_count": 2,
             "delivery_type": "⚡ تسليم تلقائي فوري",
             "duration": "باقة فورية",
