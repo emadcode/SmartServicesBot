@@ -21,8 +21,10 @@ assert(!pdp.querySelector('img[src=x]'));assert.equal(pdp.querySelector('#pdpTit
 assert.equal(pdp.querySelectorAll('.pdp-add-primary').length,2);assert(!pdp.querySelector('.pdp-add-primary').disabled);
 assert(pdp.querySelector('.pdp-info-panel'));assert.equal(pdp.querySelectorAll('[role=tab]').length,4);
 const warranty=pdp.querySelector('#pdpTab_warranty');w.switchPdpSpecTab('warranty',warranty);assert.equal(warranty.getAttribute('aria-selected'),'true');assert.equal(pdp.querySelector('#pdpSpecPane_desc').style.display,'none');
-assert(pdp.querySelector('#srvMediaStage>img'));assert(!pdp.querySelector('video'));assert.equal(d.getElementById('srvTabImgBtn').getAttribute('aria-pressed'),'true');
-const thumb=pdp.querySelector('.pdp-thumb');w.setSrvStageImage('/api/poster/chat.jpg','Test',thumb);assert(thumb.classList.contains('active'));assert(!pdp.querySelector('video'));
+const original=pdp.querySelector('video.pdp-motion-video');assert(original);assert.equal(original.dataset.clip,'chatgpt-writing');assert(!original.hasAttribute('src'));assert.equal(pdp.querySelectorAll('.pdp-thumb[data-media-kind="clip"]').length,2);assert.equal(d.getElementById('srvTabVidBtn').getAttribute('aria-pressed'),'true');
+observer([{target:observed,isIntersecting:true,intersectionRatio:.7}]);assert.match(original.getAttribute('src'),/\/assets\/original-demos\/chatgpt-writing\.webm$/);
+const coding=pdp.querySelector('.pdp-thumb[data-clip-key="chatgpt-coding"]');w.showProductDetailClip('chat',coding);assert.equal(pdp.querySelector('video').dataset.clip,'chatgpt-coding');assert(coding.classList.contains('active'));assert(!pdp.querySelector('video').hasAttribute('src'));
+const thumb=pdp.querySelector('.pdp-thumb:not([data-media-kind])');w.setSrvStageImage('/api/poster/chat.jpg','Test',thumb);assert(thumb.classList.contains('active'));assert(!pdp.querySelector('video'));
 w.ProductWorlds.renderProductMotion(pdp.querySelector('#srvMediaStage'),sample,{en:true,asset:w._assetUrl,price:w.fmtPrice,translate:String});assert(pdp.querySelector('.service-shape'));assert(!pdp.querySelector('video'));
 w.addToCart('chat');w.openCartDrawer();
 assert(d.getElementById('cartDrawerOverlay').classList.contains('open'));assert(d.querySelector('.cart-drawer').getAttribute('role')==='dialog');assert(d.body.classList.contains('cart-open'));
@@ -34,5 +36,5 @@ w.closeProductDetailPage(true);assert(!d.body.classList.contains('pdp-open'));as
 const live=process.argv[2]?JSON.parse(fs.readFileSync(process.argv[2],'utf8')).services:[sample,zero];
 w.STORE.services=live;for(const s of live){w.openSrvModal(s.id,false);assert.equal(pdp.querySelectorAll('#srvMediaStage').length,1);assert(pdp.querySelector('.pdp-fact-price bdi'));assert.equal(pdp.querySelectorAll('.pdp-add-primary').length,2);assert(pdp.querySelector('#pdpTitle').textContent===s.name);assert.equal(pdp.querySelectorAll('#pdpReviewsList').length,1);}
 assert.match(css,/grid-template-columns:minmax\(0,1.7fr\) minmax\(0,1fr\)/);assert.match(css,/pdp-mobile-purchase\{position:fixed/);assert.match(css,/prefers-reduced-motion/);
-console.log('Product Details & Cart: '+live.length+' product pages rendered, safe real plan facts, thumbnail selection, original product images and illustrative motion, detail tabs, mobile CTA, availability, cart drawer, quantity/discount/empty state, and existing total calculation verified.');
+console.log('Product Details & Cart: '+live.length+' product pages rendered, safe real plan facts, thumbnail selection, original product images, two independent original ChatGPT videos, and illustrated motion, detail tabs, mobile CTA, availability, cart drawer, quantity/discount/empty state, and existing total calculation verified.');
 w.closeProductDetailPage(true);dom.window.close();

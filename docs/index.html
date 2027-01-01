@@ -1542,8 +1542,8 @@ body.card-rounded_3d .p-card{border-radius:14px;}
 <script src="/assets/product-worlds.js?v=20270101-production-originals"></script>
 <script src="/assets/compact-showcase.js?v=20270101-production-originals"></script>
 <script src="/assets/product-worlds-library.js?v=20270101-deck2"></script>
-<script src="/assets/product-worlds-gallery.js?v=20270101-production-originals"></script>
-<script src="/assets/product-worlds-detail.js?v=20270101-production-originals"></script>
+<script src="/assets/product-worlds-gallery.js?v=20270101-chat-video1"></script>
+<script src="/assets/product-worlds-detail.js?v=20270101-chat-video1"></script>
 <script>
 const DEFAULT_NEWS = [];
 
@@ -3232,10 +3232,10 @@ function setSrvStageImage(url, label, thumbEl) {
 }
 
 function showProductDetailClip(id,thumbEl){
-  const s=(STORE.services||[]).find(x=>String(x.id)===String(id));const stage=document.getElementById('srvMediaStage');const key=window.ProductDetailMedia?.clipFor(s);if(!s||!stage||!key)return;
+  const s=(STORE.services||[]).find(x=>String(x.id)===String(id));const stage=document.getElementById('srvMediaStage');const key=thumbEl?.dataset?.clipKey||window.ProductDetailMedia?.clipFor(s);if(!s||!stage||!key||!window.ProductDetailMedia.clipsFor(s).includes(key))return;
   window.ProductWorlds?.stopMotion();ProductDetailMedia.mount(stage,key,{en:_isEn(),source:document.getElementById('pdpMediaSource')});
   setPdpMediaSelection('srvTabVidBtn');
-  document.querySelectorAll('#srvGalleryThumbs .pdp-thumb').forEach(btn=>btn.classList.toggle('active',btn===thumbEl||(!thumbEl&&btn.dataset.mediaKind==='clip')));
+  document.querySelectorAll('#srvGalleryThumbs .pdp-thumb').forEach(btn=>btn.classList.toggle('active',btn===thumbEl||(!thumbEl&&btn.dataset.clipKey===key)));
 }
 function setPdpMediaSelection(activeId){
   ['srvTabImgBtn','srvTabVidBtn','srvTabDemoBtn','srvTabMotionBtn'].forEach(id=>{const b=document.getElementById(id);if(b){const active=id===activeId;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));}});
@@ -3691,7 +3691,8 @@ function openSrvModal(id, updateHash = true) {
   const mainImg = _mOrigin ? `${_mOrigin}/api/poster/${encodeURIComponent(s.id)}.jpg?${_mQs}` : `/api/poster/${encodeURIComponent(s.id)}.jpg?${_mQs}`;
   const demo = (s.video_show_details !== false) ? getServiceVideoDemo(s) : null;
   const gallery = [mainImg, ...(Array.isArray(s.gallery_images) ? s.gallery_images.map(g => _assetUrl(g, mainImg)) : [])].filter((v, i, a) => v && a.indexOf(v) === i);
-  const localClip = null; // No copied publisher clips in this production release.
+  const localClips = window.ProductDetailMedia?.clipsFor(s) || [];
+  const localClip = localClips[0] || null;
   const mediaPhotos=gallery.filter((v,i,a)=>v&&a.indexOf(v)===i);
   const initialImage=mediaPhotos[0]||mainImg;
   const devices = getSupportedDevices(s);
@@ -3743,6 +3744,7 @@ function openSrvModal(id, updateHash = true) {
             <button type="button" class="media-tab-btn" onclick="openImgLightbox(${inlineJsArg(mainImg)})"><svg class="ss-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M10 7v6m-3-3h6"/></svg><span>${en ? 'Zoom' : 'تكبير'}</span></button>
           </div>
           <div id="srvGalleryThumbs" class="gallery-thumbs pdp-thumbs" role="group" aria-label="${en?'Product media':'وسائط المنتج'}">
+            ${localClips.map(key=>`<button type="button" class="pdp-thumb" data-media-kind="clip" data-clip-key="${escapeAttr(key)}" aria-label="${escapeAttr(ProductDetailMedia.titleFor(key,en))}" onclick="showProductDetailClip(${inlineJsArg(s.id)},this)"><img width="160" height="90" src="/assets/original-demos/${escapeAttr(key)}.webp" alt="" loading="lazy"><span>${key.endsWith('coding')?(en?'Code':'برمجة'):(en?'Writing':'كتابة')}</span></button>`).join('')}
             ${mediaPhotos.map((g,gi)=>`<button type="button" class="pdp-thumb ${gi===0&&!localClip?'active':''}" aria-label="${en?'View image':'عرض صورة'} ${gi+1}" onclick="setSrvStageImage(${inlineJsArg(g)}, '${en?'Product Gallery':'معرض المنتج'}', this)"><img width="160" height="90" src="${escapeAttr(g)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='/bot_logo.png'"></button>`).join('')}
           </div>
           <div class="pdp-media-source" id="pdpMediaSource">${en?'Original store product image':'صورة المنتج الأصلية من المتجر'}</div>
@@ -3828,6 +3830,7 @@ function openSrvModal(id, updateHash = true) {
       </div>
       <div class="pdp-mobile-purchase"><div><small>${en?'Plan price':'سعر الباقة'}</small><bdi>${fmtPrice(s.price_egp)}</bdi></div><button type="button" class="btn pdp-add-primary" ${!avail?'disabled':''} onclick="addToCart(${inlineJsArg(s.id)});openCartDrawer();"><i data-lucide="shopping-cart" class="ico"></i>${en?'Add to cart':'أضف إلى السلة'}</button></div>
     `;
+    if(localClip)showProductDetailClip(s.id);
     const detailLogo=pdp.querySelector('.pdp-product-name img');if(detailLogo&&window.ProductWorlds)detailLogo.src=ProductWorlds.logoFor(s,u=>_assetUrl(u,'/bot_logo.png'));
     if(newPdp){window.scrollTo({top:0,behavior:'instant'});document.getElementById('pdpTitle')?.focus({preventScroll:true});window.requestAnimationFrame?.(()=>{if(_CURRENT_PDP_ID!==String(s.id))return;const title=document.getElementById('pdpTitle'),nav=document.querySelector('.navbar');if(title&&nav&&title.getBoundingClientRect().top<nav.getBoundingClientRect().bottom&&window.scrollY>0)window.scrollTo({top:0,behavior:'instant'});});}
     loadProductReviews(s.id);

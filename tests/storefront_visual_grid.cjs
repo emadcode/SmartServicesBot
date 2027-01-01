@@ -42,7 +42,7 @@ const sizes=[320,360,390,430,768,1024,1366];
        railBelow:c.top>=rect(stage).bottom-2&&b.top>=rect(panel.querySelector('.deck-navigation')).bottom-2,clip:panel.scrollWidth-panel.clientWidth,heroCopy:innerWidth<=760?heading.bottom<=a.top+2:Math.min(heading.right,a.right)-Math.max(heading.left,a.left)<=2,
        chapters:tabs.length};
    });
-   assert(deck&&deck.count===1&&deck.videos===0&&Math.abs(deck.ratio-16/9)<.05&&deck.selected===1&&deck.targets&&!deck.overlap&&deck.railBelow&&deck.heroCopy&&deck.clip<=2&&deck.chapters>1, 'Motion Deck geometry '+width+' '+lang+' '+mode+' '+JSON.stringify(deck));
+   assert(deck&&deck.count===1&&deck.videos<=1&&Math.abs(deck.ratio-16/9)<.05&&deck.selected===1&&deck.targets&&!deck.overlap&&deck.railBelow&&deck.heroCopy&&deck.clip<=2&&deck.chapters>1, 'Motion Deck geometry '+width+' '+lang+' '+mode+' '+JSON.stringify(deck));
    if(width===390&&lang==='ar'&&mode==='dark'){
      const chapter=page.locator('.motion-deck .gallery-tab').nth(1);
      await chapter.click();
@@ -164,7 +164,8 @@ const sizes=[320,360,390,430,768,1024,1366];
     await page.locator('#viewGridBtn').click();assert.equal((await inspect()).gridMode,true);
    }
    // Open an actual product from the scrolled catalogue, not just a static HTML mock.
-   await page.locator('#servicesGrid .p-card .ss-detail-action').first().click();
+   const detailLink=width===390&&lang==='ar'&&mode==='dark'?page.locator('#servicesGrid .p-card').filter({hasText:/ChatGPT|شات/i}).first().locator('.ss-detail-action'):page.locator('#servicesGrid .p-card .ss-detail-action').first();
+   await detailLink.click();
    await page.waitForFunction(()=>document.body.classList.contains('pdp-open')&&document.getElementById('pdpTitle')?.getBoundingClientRect().top>=document.querySelector('.navbar').getBoundingClientRect().bottom-2,null,{timeout:10000});
    const detail=await page.evaluate(()=>{
      const r=e=>e.getBoundingClientRect(),p=document.getElementById('productDetailPage'),bar=p.querySelector('.media-switch-bar'),stage=r(p.querySelector('.media-stage')),pr=r(p.querySelector('.pdp-mobile-purchase')),title=r(p.querySelector('#pdpTitle')),nav=r(document.querySelector('.navbar')),spec=p.querySelector('.pdp-spec-tabs');
@@ -173,6 +174,7 @@ const sizes=[320,360,390,430,768,1024,1366];
    });
    assert(detail.title&&Math.abs(detail.ratio-16/9)<.06&&detail.overflow<=2&&detail.buttons&&detail.active===1&&detail.barOverflow<=2,label+' PDP geometry '+JSON.stringify(detail));
    if(width<=760)assert(detail.sticky&&detail.specOverflow<=2,label+' mobile PDP footer/tabs '+JSON.stringify(detail));
+   if(width===390&&lang==='ar'&&mode==='dark'){const clips=page.locator('.pdp-thumb[data-media-kind="clip"]');assert.equal(await clips.count(),2);await page.locator('.pdp-thumb[data-clip-key="chatgpt-coding"]').click();assert.equal(await page.locator('#srvMediaStage video').getAttribute('data-clip'),'chatgpt-coding');assert.equal(await page.locator('#srvMediaStage video').getAttribute('src'),null);}
    await page.locator('#srvTabImgBtn').click();assert.equal(await page.locator('#srvTabImgBtn').getAttribute('aria-pressed'),'true');assert.equal(await page.locator('#srvMediaStage>img').count(),1);
    if(width===390&&lang==='ar'&&mode==='dark'){await page.locator('#pdpTab_warranty').click();assert.equal(await page.locator('#pdpTab_warranty').getAttribute('aria-selected'),'true');assert(await page.locator('#pdpSpecPane_warranty').isVisible());}
    assert.deepEqual(forbidden,[],label+' no downloaded publisher media');

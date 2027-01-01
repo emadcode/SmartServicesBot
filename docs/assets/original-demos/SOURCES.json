@@ -1,0 +1,19 @@
+{
+  "type": "original-illustrative-motion",
+  "notice": "Original SmartServices design, original example prompt and response. Not a screen recording of ChatGPT or proof of a reseller subscription feature. Silent, no third-party footage or music.",
+  "width": 960,
+  "height": 540,
+  "duration_seconds": 10,
+  "clips": [
+    "chatgpt-writing",
+    "chatgpt-coding"
+  ],
+  "sha256": {
+    "chatgpt-writing.webm": "e2ceae1d19cf53b40bb5621064fcbfaa9e5103377d0b3eeb545edffb7695296f",
+    "chatgpt-writing.mp4": "e8a4f56195e5f17e4f1801da219ecddde836560764959cf10d7b4cebcd0882a2",
+    "chatgpt-writing.webp": "04c65ed6931c9d1551cff77065756469168a77a94a7bbc521023c9745333b018",
+    "chatgpt-coding.webm": "41d662e2880f6b3f330577a595c8111ce1a30b4051a7fbb5ae9f7601f9f04623",
+    "chatgpt-coding.mp4": "85626c49d4497e0f3c35efc729d33c2c41047c4572617d44b6bb35c867420e8f",
+    "chatgpt-coding.webp": "e6fb97ee7e3d22832fdbb7cfbf0c38c3b84aaad91e383b4e6fce44949ad314bd"
+  }
+}
