@@ -20631,12 +20631,12 @@ def send_welcome(message):
             req_url = _get_required_group_url()
             verify_mk = InlineKeyboardMarkup(row_width=1).add(
                 InlineKeyboardButton("📢 انضم للجروب أولاً", url=req_url),
-                InlineKeyboardButton("✅ تحققت من الانضمام (تفعيل الدعوة)", callback_data="verify_ref_join")
+                InlineKeyboardButton("✅ تحقق من الانضمام", callback_data="verify_ref_join")
             )
             bot.send_message(
                 user_id,
-                f"🎁 **لتفعيل دعوتك واحتساب الهدية لصديقك:**\n"
-                f"يرجى الانضمام إلى جروب المتجر أولاً ثم الضغط على زر التحقق أدناه:\n👉 {req_url}",
+                f"🎁 **لاستكمال شروط الدعوة:**\n"
+                f"انضم إلى جروب المتجر ثم اضغط على زر التحقق أدناه. تُحتسب مكافأة المحفظة لصديقك بعد أول عملية شراء ناجحة لك:\n👉 {req_url}",
                 reply_markup=verify_mk,
                 parse_mode="Markdown"
             )
@@ -20727,14 +20727,14 @@ def handle_verify_ref_join(call):
     user_id = call.message.chat.id
     ok, reason = process_pending_referral(user_id, from_verify_btn=True)
     if ok:
-        try: bot.answer_callback_query(call.id, "✅ تم التحقق وتفعيل الدعوة بنجاح!", show_alert=True)
+        try: bot.answer_callback_query(call.id, "✅ تم التحقق من انضمامك. يتبقى أول شراء ناجح.", show_alert=True)
         except: pass
         try:
-            bot.edit_message_text("🎉 **تم التحقق من انضمامك وتفعيل الدعوة بنجاح!**", user_id, call.message.message_id, parse_mode="Markdown")
+            bot.edit_message_text("✅ **تم التحقق من انضمامك للجروب!**\n\nتُحتسب مكافأة المحفظة لصديقك بعد أول عملية شراء ناجحة لك.", user_id, call.message.message_id, parse_mode="Markdown")
         except Exception:
             pass
     elif reason in ("already_done", "no_pending"):
-        try: bot.answer_callback_query(call.id, "✅ الدعوة مفعلة بالفعل.", show_alert=True)
+        try: bot.answer_callback_query(call.id, "✅ لا توجد دعوة بانتظار التحقق من الانضمام.", show_alert=True)
         except: pass
     elif reason == "admin_required":
         try: bot.answer_callback_query(call.id, "⚠️ تعذر التحقق التلقائي حالياً (يجب أن يكون البوت مشرفاً بالقناة للتحقق).", show_alert=True)
@@ -20965,7 +20965,7 @@ def handle_more_menu(call):
             InlineKeyboardButton("🔌 Reseller API Docs & Key", callback_data="reseller_api_docs"),
             InlineKeyboardButton("📰 Digital Services News", callback_data="tech_news"),
             InlineKeyboardButton(curr_btn_txt, callback_data="toggle_currency"),
-            InlineKeyboardButton("🎁 Referral Link (+5 EGP)", callback_data="ref_menu"),
+            InlineKeyboardButton("🎁 Referral Link & Rewards", callback_data="ref_menu"),
             InlineKeyboardButton("💳 Top Up Balance", callback_data="start_recharge"),
             InlineKeyboardButton("🔙 Back to Home", callback_data="back_welcome")
         )
@@ -20977,7 +20977,7 @@ def handle_more_menu(call):
             InlineKeyboardButton("🔌 واجهة الموزعين والتجار API", callback_data="reseller_api_docs"),
             InlineKeyboardButton("📰 أخبار وأسعار الخدمات الرقمية", callback_data="tech_news"),
             InlineKeyboardButton(curr_btn_txt, callback_data="toggle_currency"),
-            InlineKeyboardButton("🎁 رابط الدعوة (هدية 5 جنيه)", callback_data="ref_menu"),
+            InlineKeyboardButton("🎁 رابط الدعوة والمكافآت", callback_data="ref_menu"),
             InlineKeyboardButton("💳 شحن الرصيد", callback_data="start_recharge"),
             InlineKeyboardButton("🔙 رجوع للرئيسية", callback_data="back_welcome")
         )
@@ -21115,7 +21115,7 @@ def handle_back_welcome(call):
     send_welcome_card(call.message.chat.id, user.get('balance', 0.0), lang=user.get('lang', 'ar'))
 
 def show_referral_panel(chat_id):
-    """توليد وعرض رابط الدعوة الخاص بالمستخدم مع شرط دخول الجروب قبل احتساب الهدية."""
+    """عرض رابط الدعوة وشروط احتساب مكافأة المحفظة بعد أول شراء ناجح."""
     lang, _ = get_user_lang_curr(chat_id)
     user = get_user(chat_id)
     ref_count = int(user.get('referrals_count', 0))
@@ -21128,11 +21128,15 @@ def show_referral_panel(chat_id):
         txt = (
             f"🎁 **Referral Link & Rewards**\n"
             f"━━━━━━━━━━━━━━━━━━━━━\n"
-            f"💰 **Reward per Invite:** **`{bonus} EGP`** added automatically!\n"
-            f"👥 **Accepted Invites:** `{ref_count}`\n"
+            f"💰 **Wallet reward per completed referral:** `{bonus:g} EGP`\n"
+            f"👥 **Completed referrals:** `{ref_count}`\n"
             f"💵 **Total Earnings:** `{ref_earn} EGP`\n\n"
             f"🔗 **Your Referral Link (tap to copy):**\n`{ref_link}`\n\n"
-            f"⚠️ **Requirement:** Friend must join:\n👉 {req_grp_url}"
+            f"📋 **How to qualify:**\n"
+            f"1. Your friend opens the bot using your referral link.\n"
+            f"2. They join the required group: {req_grp_url}\n"
+            f"3. They complete their first successful purchase.\n\n"
+            f"⚠️ Joining alone or topping up a wallet does not count. The wallet reward is earned only after the first successful purchase, once per referred friend."
         )
         mk = InlineKeyboardMarkup(row_width=1).add(
             InlineKeyboardButton("📢 Join Required Group", url=req_grp_url),
@@ -21141,13 +21145,17 @@ def show_referral_panel(chat_id):
         )
     else:
         txt = (
-            f"🎁 **مولد روابط الدعوة والمكافآت**\n"
+            f"🎁 **ادعُ أصدقاءك واكسب مكافآت**\n"
             f"━━━━━━━━━━━━━━━━━━━━━\n"
-            f"💰 **هدية كل دعوة:** **`{bonus} EGP`** تضاف تلقائياً لمحفظتك!\n"
-            f"👥 **عدد الدعوات المقبولة:** `{ref_count}`\n"
+            f"💰 **مكافأة كل دعوة مكتملة:** `{bonus:g} EGP` في محفظتك\n"
+            f"👥 **عدد الدعوات المكتملة:** `{ref_count}`\n"
             f"💵 **إجمالي أرباح الدعوات:** `{ref_earn} EGP`\n\n"
             f"🔗 **رابط الدعوة الخاص بك (اضغط للنسخ):**\n`{ref_link}`\n\n"
-            f"⚠️ **شرط قبول الدعوة:** لا تُحتسب الهدية إلا بعد انضمام المدعو إلى جروب:\n👉 {req_grp_url}"
+            f"📋 **شروط قبول الدعوة:**\n"
+            f"1. صديقك يدخل البوت من خلال رابط دعوتك.\n"
+            f"2. ينضم إلى الجروب المطلوب: {req_grp_url}\n"
+            f"3. يُتم أول عملية شراء ناجحة.\n\n"
+            f"⚠️ دخول البوت أو الانضمام للجروب أو شحن الرصيد وحده لا يكفي. تُحتسب الدعوة وتُستحق مكافأة المحفظة بعد أول شراء ناجح لصديقك، مرة واحدة فقط."
         )
         mk = InlineKeyboardMarkup(row_width=1).add(
             InlineKeyboardButton("📢 رابط الجروب المطلوب", url=req_grp_url),
@@ -28000,7 +28008,7 @@ def basic_buttons(message):
         lang_btn = mk_inline_btn("🌐 English ($ USD)" if lang == 'ar' else "🌐 العربية (EGP)", 'menu_lang', style=None, callback_data="toggle_lang")
         markup = InlineKeyboardMarkup(row_width=2).add(
             mk_inline_btn("💳 Top Up Wallet" if lang == 'en' else "💳 شحن المحفظة / إيداع", 'menu_topup', style="success", callback_data="start_recharge"),
-            mk_inline_btn("🎁 Invite Friend (+5 EGP)" if lang == 'en' else "🎁 دعوة صديق (+5 EGP)", 'menu_referrals', style=None, callback_data="ref_menu"),
+            mk_inline_btn("🎁 Invite a Friend" if lang == 'en' else "🎁 ادعُ صديقًا", 'menu_referrals', style=None, callback_data="ref_menu"),
             mk_inline_btn("📦 My Orders" if lang == 'en' else "📦 سجل طلباتي واشتراكاتي", 'menu_orders', style=None, callback_data="my_orders_cb"),
             lang_btn,
             mk_inline_btn("💬 Support" if lang == 'en' else "💬 الدعم (تأخر الرصيد)", 'menu_support', style=None, url=support_url)
