@@ -20,6 +20,14 @@ const sizes=[320,360,390,430,768,1024,1366];
    await page.goto(origin+'/?mode='+mode,{waitUntil:'domcontentloaded'});
    await page.waitForFunction(n=>document.querySelectorAll('#servicesGrid .p-card[data-service-id]').length===n,fixture.services.length,{timeout:45000});
    await page.evaluate(()=>document.fonts.ready);
+   const palette=await page.evaluate(()=>{
+     const style=e=>getComputedStyle(e),body=style(document.body),info=document.querySelector('.motion-deck .gallery-info'),header=document.querySelector('.navbar'),selected=document.querySelector('.deck-timeline-button[aria-current=true]');
+     const lum=s=>{const rgb=s.match(/[\d.]+/g).slice(0,3).map(n=>Number(n)/255).map(n=>n<=.04045?n/12.92:Math.pow((n+.055)/1.055,2.4));return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]};
+     const contrast=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+     return {background:body.getPropertyValue('--bg').trim().toUpperCase(),surface:body.getPropertyValue('--surface').trim().toUpperCase(),accent:body.getPropertyValue('--accent-2').trim().toUpperCase(),bodyBg:body.backgroundColor,headerBg:style(header).backgroundColor,infoBg:style(info).backgroundColor,infoContrast:contrast(style(info.querySelector('h3')).color,style(info).backgroundColor),selectedContrast:contrast(style(selected).color,style(selected).backgroundColor)};
+   });
+   const target=mode==='dark'?{bg:'#11151C',surface:'#1B222D',accent:'#87AEF7',body:'rgb(17, 21, 28)',header:'rgb(17, 21, 28)',info:'rgb(27, 34, 45)'}:{bg:'#F5F7FA',surface:'#FFFFFF',accent:'#285AAB',body:'rgb(245, 247, 250)',header:'rgb(255, 255, 255)',info:'rgb(255, 255, 255)'};
+   assert(palette.background===target.bg&&palette.surface===target.surface&&palette.accent===target.accent&&palette.bodyBg===target.body&&palette.headerBg===target.header&&palette.infoBg===target.info&&palette.infoContrast>=4.5&&palette.selectedContrast>=4.5,'Graphite/Cobalt '+width+' '+lang+' '+mode+' '+JSON.stringify(palette));
    // Motion Deck geometry: actual 16:9 active stage, below-stage persistent
    // chapters, independent product details and no extra autoplay videos.
    const deck=await page.evaluate(()=>{
@@ -159,5 +167,5 @@ const sizes=[320,360,390,430,768,1024,1366];
    console.log('Visual Grid geometry:',label,'PASS',standard.count+' cards');
   }
  } finally {await browser.close();}
- console.log('Visual Grid isolated fixture:',checks+' responsive RTL/LTR theme cases; all catalogue products, card sizing, media framing, corner logo placement, price/control placement, 44px targets, action contrast, compact category chips/header/dock, grouped checkout controls and product menus.');
+ console.log('Visual Grid isolated fixture:',checks+' responsive RTL/LTR theme cases; all catalogue products, card sizing, media framing, corner logo placement, price/control placement, 44px targets, Graphite/Cobalt day/night contrast, compact category chips/header/dock, grouped checkout controls and product menus.');
 })().catch(e=>{console.error(e);process.exitCode=1});
