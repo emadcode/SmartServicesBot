@@ -74,7 +74,7 @@ const sizes=[320,360,390,430,768,1024,1366];
         Math.abs(b.left-a.left-3)>2||Math.abs(b.top-a.top-3)>2||
         b.bottom>a.top+a.height*.4||overlap(b,title))bad.push(id+': misplaced brand corner');
      }else bad.push(id+': missing publisher brand mark');
-     const btns=[...card.querySelectorAll('.p-btns button,.p-more summary')].map(rect);
+     const btns=[...card.querySelectorAll('.p-btns button,.p-btns select,.p-more summary')].map(rect);
      if(!btns.every(p=>p.width>=43.5&&p.height>=43.5&&within(p,box)))bad.push(id+': touch target outside card');
      for(let a=0;a<btns.length;a++)for(let b=a+1;b<btns.length;b++)if(overlap(btns[a],btns[b]))bad.push(id+': overlapping controls');
      const price=rect(card.querySelector('.p-price-row'));if(!within(price,box)||btns.some(b=>overlap(price,b)))bad.push(id+': price overlap');
@@ -110,11 +110,33 @@ const sizes=[320,360,390,430,768,1024,1366];
    const card=page.locator('#servicesGrid .p-card').first();
    assert(await card.locator('.deck-card-qty').count()===1,label+' quantity selector');
    assert(await card.locator('.deck-product-logo').count()===1,label+' product logo');
+   const actions=await page.evaluate(()=>{
+     const controls=[...document.querySelectorAll('#servicesGrid .p-card .p-cart-add:not(:disabled)')];
+     const luminance=(s)=>{const rgb=s.match(/[\d.]+/g).slice(0,3).map(n=>Number(n)/255).map(n=>n<=.04045?n/12.92:Math.pow((n+.055)/1.055,2.4));return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];};
+     const ratios=controls.map(b=>{const s=getComputedStyle(b),a=luminance(s.color),c=luminance(s.backgroundColor);return (Math.max(a,c)+.05)/(Math.min(a,c)+.05)});
+     const wrappers=[...document.querySelectorAll('#servicesGrid .ss-buy-group')];
+     return {min:Math.min(...ratios),enabled:ratios.length,groups:wrappers.length,valid:wrappers.every(w=>w.querySelector('.deck-card-qty')&&w.querySelector('.p-cart-add svg.ss-cart-icon')&&w.getBoundingClientRect().width>=88)};
+   });
+   assert(actions.enabled>0&&actions.min>=4.5&&actions.groups===fixture.services.length&&actions.valid,label+' button contrast & structure '+JSON.stringify(actions));
    await card.locator('.p-more summary').click();
    assert(await card.locator('.p-tools').isVisible(),label+' actions');
    const menu=await card.locator('.p-tools').boundingBox(),cb=await card.boundingBox();
    assert(menu.x>=cb.x-2&&menu.x+menu.width<=cb.x+cb.width+2,label+' menu overflow');
    await card.locator('.p-more summary').click();
+   // Exercise the actual quantity and cart controls in the isolated fixture.
+   if(width===390&&lang==='ar'&&mode==='dark'){
+     const sellable=page.locator('#servicesGrid .p-card').filter({has:page.locator('.deck-card-qty option[value="2"]')}).first();
+     await sellable.locator('.deck-card-qty').selectOption('2');
+     await sellable.locator('.p-cart-add').click();
+     assert.equal(await page.locator('#cartCountBadge').textContent(),'2');
+     await page.locator('.nav-actions .btn-cart').click();
+     assert(await page.locator('#cartDrawerOverlay.open').isVisible());
+     assert.equal(await page.locator('#cartDrawerCount').textContent(),'2');
+     await page.locator('.cart-remove-btn').first().click();
+     assert.equal(await page.locator('#cartCountBadge').textContent(),'0');
+     await page.locator('#cartDrawerClose').click();
+     assert.equal(await page.locator('#cartDrawerOverlay.open').count(),0);
+   }
    // Test list toggle on mobile/desktop once per layout, using the visible controls.
    if((width===360||width===1366)&&lang==='ar'&&mode==='dark'){
     await page.locator('.catalog-filter-disclosure summary').click();
@@ -126,5 +148,5 @@ const sizes=[320,360,390,430,768,1024,1366];
    console.log('Visual Grid geometry:',label,'PASS',standard.count+' cards');
   }
  } finally {await browser.close();}
- console.log('Visual Grid isolated fixture:',checks+' responsive RTL/LTR theme cases; all catalogue products, card sizing, media framing, corner logo placement, price/control placement, 44px targets and product menus.');
+ console.log('Visual Grid isolated fixture:',checks+' responsive RTL/LTR theme cases; all catalogue products, card sizing, media framing, corner logo placement, price/control placement, 44px targets, action contrast, grouped checkout controls and product menus.');
 })().catch(e=>{console.error(e);process.exitCode=1});

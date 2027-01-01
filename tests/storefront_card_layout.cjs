@@ -23,7 +23,7 @@ assert.match(out,/\$8\.50 USD/);
 assert.match(out,/\$11\.47 USD/);
 assert.match(out,/plan-duration">1 Month \(30 Days\)/);
 assert.match(out,/p-delivery" dir="auto">Instant Auto Delivery \(Account Credentials\)/);
-assert.match(out,/addToCart\(/);
+assert.match(out,/addToCart\(/);assert.match(out,/class="ss-buy-group"/);assert.match(out,/ss-cart-icon/);assert.match(out,/ss-detail-action/);assert.match(out,/ss-added-icon/);
 assert.match(out,/openSrvModal\(/);
 ctx._isEn=()=>false;ctx.CURRENCY='EGP';ctx.WISHLIST=[];ctx.COMPARE_IDS=[];sample.stock=0;sample.old_price_egp=0;sample.video_show_card=false;
 out=render();
