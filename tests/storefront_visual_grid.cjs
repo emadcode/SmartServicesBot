@@ -156,6 +156,16 @@ const sizes=[320,360,390,430,768,1024,1366];
      await page.locator('#cartDrawerClose').click();
      assert.equal(await page.locator('#cartDrawerOverlay.open').count(),0);
    }
+   if(width<=760){
+     const compactActions=await page.evaluate(()=>{
+       const cards=[...document.querySelectorAll('#servicesGrid .p-card')];const r=e=>e.getBoundingClientRect();
+       return cards.every(c=>{
+         const buy=c.querySelector('.ss-buy-group'),add=c.querySelector('.p-cart-add'),qty=c.querySelector('.deck-card-qty'),detail=c.querySelector('.ss-detail-action'),more=c.querySelector('.p-more summary'),a=r(add),b=r(buy),q=r(qty),dd=r(detail),mm=r(more);
+         return b.width<=119&&b.height<=47&&a.width>=43.5&&a.width<=74&&a.height>=43.5&&a.height<=45&&q.width>=43.5&&q.height>=43.5&&q.height<=45&&dd.width>=43.5&&dd.width<=73&&dd.height>=43.5&&dd.height<=45&&mm.width>=43.5&&mm.height>=43.5&&getComputedStyle(add.querySelector('.ss-mobile-add')).display!=='none'&&getComputedStyle(add.querySelector('.p-cart-label')).display==='none';
+       });
+     });
+     assert(compactActions,label+' compact mobile product actions');
+   }
    // Test list toggle on mobile/desktop once per layout, using the visible controls.
    if((width===360||width===1366)&&lang==='ar'&&mode==='dark'){
     await page.locator('.catalog-filter-disclosure summary').click();
