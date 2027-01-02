@@ -1754,6 +1754,8 @@ _DEFAULT_PREMIUM_EMOJI_PACKS = [
     "Lumpre_by_fStikBot",
     "IslomjonAnimeEmoji",
     "NewsEmoji",
+    "BirthdayCollection",
+    "atlas_store_2_by_Atlas_Storebot",
     "AnimatedEmojies",
 ]
 
@@ -8361,13 +8363,31 @@ def _confirm_channel_offer_emoji(cid, sent, caption, parse_mode, btn_text, btn_u
         logger.warning("Channel offer emoji fallback could not be updated: %s", type(exc).__name__)
 
 
+# Visually inspected Telegram thumbnails and verified animated metadata on Jan 2.
+# These are UI semantics only; the service-brand mapping remains untouched.
+_DETAIL_REVIEWED_UI_ICONS = {
+    "price": "5224257782013769471",       # BirthdayCollection: green money bag
+    "stock": "5877695304723078888",       # Atlas Store 2: green inventory bars
+    "clock": "5456140674028019486",       # NewsEmoji: lightning
+    "shield": "5877480625077756974",      # Atlas Store 2: violet check shield
+    "key": "5350619413533958825",         # Islomjon: lock + shield, account access
+    "done": "5206607081334906820",        # NewsEmoji: green check
+    "stats": "5231200819986047254",       # NewsEmoji: colorful bars
+    "about": "6129468551062366032",       # Lumpre: parcel
+    "rocket": "6116410519042660244",      # Lumpre: rocket
+    "plus": "5397916757333654639",        # NewsEmoji: green plus
+    "stock_price": "5409048419211682843", # NewsEmoji: green dollar
+    "purchase": "6161106628784427547",    # Lumpre: animated green double-arrow
+    "website": "5447410659077661506",     # NewsEmoji: globe
+    "back": "5416117059207572332",        # NewsEmoji: blue right arrow (RTL)
+}
+
+
 def _detail_ui_emoji_id(key):
-    # Never infer a logo from its alternative Unicode character or reuse a
-    # mismatched generic fallback (for example a rocket for a price label).
-    reviewed = {"stock": "5231200819986047254", "stats": "5231200819986047254",
-                "shield": "5352888345972187597", "done": "5325536405093384220"}
-    candidates = [(CUSTOM_EMOJIS or {}).get(key), reviewed.get(key)]
-    return next((str(eid) for eid in candidates if _is_service_animated(eid)), None)
+    # Use reviewed assets first, not arbitrary Unicode alternatives. Keep a
+    # standard symbol if Telegram does not validate animated metadata.
+    eid = _DETAIL_REVIEWED_UI_ICONS.get(key)
+    return eid if _is_service_animated(eid) else None
 
 
 def _detail_ui_tag(key, fallback):
@@ -8383,7 +8403,7 @@ def _send_owner_stock_notice(service):
     tag = _service_tag(icon) or safe_html(fallback)
     amount = format_price(calculate_service_price(service), "EGP")
     caption = stock_notice(name[:180], tag, f"{service.get('stock')} قطعة", amount,
-                           heading_icon=_detail_ui_tag("plus", "➕"), stock_icon=_detail_ui_tag("stats", "📊"), price_icon=_detail_ui_tag("price", "💰"))
+                           heading_icon=_detail_ui_tag("plus", "➕"), stock_icon=_detail_ui_tag("stock", "📊"), price_icon=_detail_ui_tag("stock_price", "💰"))
     mk = InlineKeyboardMarkup(row_width=1).add(mk_inline_btn(
         "🛒 اشتري الآن", animation_id=icon, style="success", callback_data=f"srv_{sid}"))
     bot.send_message(int(ADMIN_ID), caption, parse_mode="HTML", reply_markup=mk)
@@ -8486,7 +8506,7 @@ def admin_api_promo_card():
         service_symbol = _service_visual_fallback(_service_icon_identity(sid, service_name))
         icon_markup = _service_tag(service_icon) or safe_html(service_symbol)
         caption = stock_notice(service_name[:180], icon_markup, f"{stock_number} قطعة", _fmt_p(price_egp),
-                               heading_icon=_detail_ui_tag("plus", "➕"), stock_icon=_detail_ui_tag("stats", "📊"), price_icon=_detail_ui_tag("price", "💰"))
+                               heading_icon=_detail_ui_tag("plus", "➕"), stock_icon=_detail_ui_tag("stock", "📊"), price_icon=_detail_ui_tag("stock_price", "💰"))
         offer_tag = icon_markup
     elif card_type == 'price_increase':
         lines = [
@@ -29594,17 +29614,18 @@ def _detail_markup(chat_id, selected, lang, icon, qty, picking=False, custom_ico
         if qty == 1:
             label = f"{symbol} Buy in bot" if en else f"{symbol} شراء داخل البوت"
             if custom_icons:
-                mk.row(mk_inline_btn(label, animation_id=icon, style="success", callback_data=f"buy_{sid}"))
+                mk.row(mk_inline_btn(label, animation_id=_detail_ui_emoji_id("purchase") or icon, style="success", callback_data=f"buy_{sid}"))
             else:
                 mk.row(InlineKeyboardButton(label, callback_data=f"buy_{sid}"))
         website_label = ("🌐 Buy on website" if en else "🌐 شراء من الموقع") if qty == 1 else (
             f"🌐 Continue {qty} units on website" if en else f"🌐 شراء {qty} قطع من الموقع")
-        mk.row(btn(website_label, "menu_website", "primary", url=url))
+        mk.row(mk_inline_btn(website_label, style="primary", animation_id=_detail_ui_emoji_id("website"), url=url) if custom_icons else InlineKeyboardButton(website_label, url=url))
     support_user = ADMIN_USERNAME.strip().lstrip("@")
     if support_user:
-        mk.row(btn("🛡️ Support & warranty" if en else "🛡️ الدعم والضمان", "support", "primary",
-                   url=f"https://t.me/{support_user}"))
-    mk.row(btn("⬅️ Back" if en else "⬅️ رجوع", "back", "danger", callback_data="view_services"))
+        support_label = "🛡️ Support & warranty" if en else "🛡️ الدعم والضمان"
+        mk.row(mk_inline_btn(support_label, style="primary", animation_id=_detail_ui_emoji_id("shield"), url=f"https://t.me/{support_user}") if custom_icons else InlineKeyboardButton(support_label, url=f"https://t.me/{support_user}"))
+    back_label = "⬅️ Back" if en else "⬅️ رجوع"
+    mk.row(mk_inline_btn(back_label, style="danger", animation_id=None if en else _detail_ui_emoji_id("back"), callback_data="view_services") if custom_icons else InlineKeyboardButton(back_label, callback_data="view_services"))
     return mk
 
 
@@ -29637,7 +29658,7 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None, *, quantity=1
     values = [price_disp, stock_disp, duration, warranty, _service_detail_kind(selected, lang), delivery, sold]
     rows = list(zip(labels, values))
     row_icons = dict(zip(labels, [(_detail_ui_emoji_id(k), e) for k,e in (
-        ("price","💰"), ("stock","📊"), ("clock","⏳"), ("shield","🛡️"), ("key","🔑"), ("done","✅"), ("stats","📈"))]))
+        ("price","💰"), ("stock","📊"), ("clock","⚡"), ("shield","🛡️"), ("key","🔐"), ("done","✅"), ("stats","📈"))]))
     detail = _format_customer_service_description(selected, lang=lang)
     if sid in ACTIVE_OFFERS:
         detail = ("Limited-time offer!\n" if en else "عرض خاص لفترة محدودة!\n") + detail
@@ -29660,7 +29681,8 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None, *, quantity=1
     icon = _service_icon(sid, name, selected)
     alternative = _service_visual_fallback(_service_icon_identity(sid, name, selected))
     profile = dict(lang=lang, title=name[:180], icon=icon, alternative=alternative, rows=rows,
-                   description=detail[:12000], footer=footer, row_icons=row_icons)
+                   description=detail[:12000], footer=footer, row_icons=row_icons,
+                   about_icon=_detail_ui_emoji_id("about"), footer_icon=_detail_ui_emoji_id("rocket"))
     mk = _detail_markup(chat_id, selected, lang, icon, qty, picking)
     status = send_native_details(BOT_TOKEN, chat_id, build_details(**profile), mk, edit_message_id=edit_msg_id)
     if status == "rejected":
