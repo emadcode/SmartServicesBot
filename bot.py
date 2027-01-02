@@ -28250,7 +28250,7 @@ def _profile_markup(chat_id, lang, link, simple=False, animated=True):
            button("🎁 Refer & earn" if en else "🎁 ادعُ واكسب", "referral",
                   style="success", callback_data="ref_menu"))
     if link:
-        copy_label = "🔗 Copy invite link" if en else "🔗 نسخ رابط الدعوة"
+        copy_label = "🔗 Copy link" if en else "🔗 نسخ الرابط"
         try:
             from telebot.types import CopyTextButton
             if "copy_text" not in _INLINE_BTN_PARAMS:
@@ -28258,11 +28258,11 @@ def _profile_markup(chat_id, lang, link, simple=False, animated=True):
             copy_button = button(copy_label, "copy", style="primary", copy_text=CopyTextButton(text=link))
         except (ImportError, TypeError):
             copy_button = button(copy_label, "copy", style="primary", callback_data="profile_copy_ref")
-        mk.row(button("✉️ Share referral link" if en else "✉️ مشاركة رابط الدعوة", "share",
+        mk.row(button("✉️ Share link" if en else "✉️ مشاركة الرابط", "share",
                       style="primary", url=referral_share_url(link,lang)), copy_button)
     mk.row(button("⚙️ Settings" if en else "⚙️ الإعدادات", "settings", style="primary", callback_data="profile_settings"))
-    mk.row(button(("🔄 Switch to rich look" if en else "🔄 التبديل للشكل المتطور") if simple else
-                  ("🔄 Switch to simple look" if en else "🔄 التبديل للشكل البسيط"), "switch",
+    mk.row(button(("🔄 Rich view" if en else "🔄 الشكل المتطور") if simple else
+                  ("🔄 Simple view" if en else "🔄 الشكل البسيط"), "switch",
                   style="primary", callback_data="profile_view:rich" if simple else "profile_view:simple"))
     mk.row(button("⬅️ Back" if en else "➡️ رجوع", "back_en" if en else "back_ar",
                   style="danger", callback_data="back_welcome"))
