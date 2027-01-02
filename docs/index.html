@@ -1753,6 +1753,7 @@ function addToCart(id, ev, requestedQty = 1) {
   saveCart();
   if(action?.classList?.contains('p-cart-add')){action.dataset.added='true';clearTimeout(action._ssActionTimer);action._ssActionTimer=setTimeout(()=>{delete action.dataset.added},900);}
   showToast(_isEn() ? 'Service added to cart' : 'تمت إضافة الخدمة إلى السلة', '🛒');
+  return true;
 }
 
 function removeFromCart(id) {
@@ -3681,10 +3682,17 @@ function openSrvModal(id, updateHash = true) {
   }
   document.title = `${s.name} | SMART SERVICE`;
   const en = _isEn();
+  // A bot link preselects quantity only for its exact product; it never adds
+  // to the cart or initiates checkout until the customer presses a button.
+  const detailQtyParams = new URLSearchParams(location.search);
+  const detailQtyRaw = detailQtyParams.get('qty_product') === String(s.id) ? Number(detailQtyParams.get('qty')) : 1;
+  const detailQty = Number.isInteger(detailQtyRaw) && detailQtyRaw >= 1 && detailQtyRaw <= 10 ? detailQtyRaw : 1;
+  const detailQtySuffix = detailQty > 1 ? ` × ${detailQty}` : '';
   const buyUrl = `https://t.me/${STORE.bot_username || 'TheSmartServices_bot'}?start=buy_${s.id}`;
   const rel = (STORE.services || []).filter(x => String(x.id) !== String(s.id) && x.cat_label === s.cat_label).slice(0, 4);
   const plans = getSiblingPlans(s);
   const avail = s.stock === undefined || s.stock === null || Number(s.stock) > 0;
+  const detailQtyAvailable = avail && (s.stock == null ? detailQty === 1 : Number(s.stock) >= detailQty);
   const isCdkOrNoWar = /cdk|بدون ضمان|لا يوجد ضمان|activation only/i.test((s.name || '') + ' ' + (s.description || '') + ' ' + (s.warranty || ''));
   const warrantyPolicy = s.warranty_policy || (isCdkOrNoWar ? (en ? 'One-time activation warranty only.' : 'ضمان تفعيل لمرة واحدة فقط — لا يوجد ضمان بعد التفعيل الناجح.') : (s.warranty || (en ? 'Verified warranty per product description.' : 'حسب شروط الباقة الموضحة في الوصف.')));
   const refundPolicy = s.refund_policy || (isCdkOrNoWar ? (en ? 'Non-refundable once digital key is redeemed.' : 'لا يوجد استرجاع بعد تسليم وتفعيل الكود بنجاح.') : (en ? 'Automatic wallet refund if order cannot be fulfilled.' : 'يتم الاستبدال أو رد المبلغ للمحفظة في حال تعذر التفعيل قبل التسليم.'));
@@ -3769,10 +3777,11 @@ function openSrvModal(id, updateHash = true) {
             ${devices.map(d => `<span class="compat-pill">${escapeHtml(d)}</span>`).join('')}
           </div>
 
+          ${detailQty > 1 ? `<p class="pdp-fact">${en?'Selected quantity:':'الكمية المختارة:'} ${detailQty} • ${fmtPrice(Number(s.price_egp)*detailQty)}${!detailQtyAvailable? (en?' — Quantity unavailable':' — الكمية غير متاحة'):''}</p>` : ''}
           <div class="pdp-buy-actions">
-            <button type="button" class="btn pdp-add-primary" ${!avail ? 'disabled' : ''} onclick="addToCart(${inlineJsArg(s.id)}); openCartDrawer();"><i data-lucide="shopping-cart" class="ico"></i> ${en ? 'Add to cart' : 'أضف إلى السلة'}</button>
-            <button type="button" class="btn btn-ghost pdp-buy-secondary" ${!avail ? 'disabled' : ''} onclick="addToCart(${inlineJsArg(s.id)}); closeProductDetailPage(); openCheckoutModal();">${en ? 'Buy now' : 'شراء فوري'}</button>
-            <a class="btn btn-ghost" href="${escapeAttr(buyUrl)}" target="_blank" rel="noopener noreferrer"><i data-lucide="send" class="ico ico-sm"></i> ${en ? 'Order Directly in Telegram Bot' : 'طلب مباشر عبر بوت تيليجرام'}</a>
+            <button type="button" class="btn pdp-add-primary" ${!detailQtyAvailable ? 'disabled' : ''} onclick="if(addToCart(${inlineJsArg(s.id)}, event, ${detailQty})) openCartDrawer();"><i data-lucide="shopping-cart" class="ico"></i> ${en ? 'Add to cart' : 'أضف إلى السلة'}${detailQtySuffix}</button>
+            <button type="button" class="btn btn-ghost pdp-buy-secondary" ${!detailQtyAvailable ? 'disabled' : ''} onclick="if(addToCart(${inlineJsArg(s.id)}, event, ${detailQty})){closeProductDetailPage(); openCheckoutModal();}">${en ? 'Buy now' : 'شراء فوري'}${detailQtySuffix}</button>
+            ${detailQty === 1 ? `<a class="btn btn-ghost" href="${escapeAttr(buyUrl)}" target="_blank" rel="noopener noreferrer"><i data-lucide="send" class="ico ico-sm"></i> ${en ? 'Order Directly in Telegram Bot' : 'طلب مباشر عبر بوت تيليجرام'}</a>` : ''}
           </div>
           <div class="pay-pills-row" style="margin-top:12px;">
             <span class="pay-pill" style="font-size:11px; padding:4px 9px;">${en ? 'Vodafone Cash' : 'فودافون كاش'}</span>
@@ -3833,7 +3842,7 @@ function openSrvModal(id, updateHash = true) {
           </div>
         </section>
       </div>
-      <div class="pdp-mobile-purchase"><div><small>${en?'Plan price':'سعر الباقة'}</small><bdi>${fmtPrice(s.price_egp)}</bdi></div><button type="button" class="btn pdp-add-primary" ${!avail?'disabled':''} onclick="addToCart(${inlineJsArg(s.id)});openCartDrawer();"><i data-lucide="shopping-cart" class="ico"></i>${en?'Add to cart':'أضف إلى السلة'}</button></div>
+      <div class="pdp-mobile-purchase"><div><small>${en?'Plan price':'سعر الباقة'}</small><bdi>${fmtPrice(s.price_egp)}</bdi></div><button type="button" class="btn pdp-add-primary" ${!detailQtyAvailable?'disabled':''} onclick="if(addToCart(${inlineJsArg(s.id)}, event, ${detailQty}))openCartDrawer();"><i data-lucide="shopping-cart" class="ico"></i>${en?'Add to cart':'أضف إلى السلة'}${detailQtySuffix}</button></div>
     `;
     if(localClip)showProductDetailClip(s.id);
     const detailLogo=pdp.querySelector('.pdp-product-name img');if(detailLogo&&window.ProductWorlds)detailLogo.src=ProductWorlds.logoFor(s,u=>_assetUrl(u,'/bot_logo.png'));

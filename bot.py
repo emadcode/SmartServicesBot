@@ -26,6 +26,8 @@ from smart_core.access_security import (SlidingRateLimit, client_ip, staff_route
                                         private_telegram_actor, consume_wallet_confirmation, finite_cent_amount, safe_activity_label)
 from smart_core import provider_catalog
 from smart_core.welcome_rich import send_native_welcome
+from smart_core.service_details import (build_details, classic_details, send_native_details,
+                                        parse_quantity_callback, stock_limit, service_token, stock_notice)
 from smart_core.text_utils import (
     ARABIC_DIGITS_TRANS,
     BLOCKED_WALLET_HINTS,
@@ -8359,6 +8361,34 @@ def _confirm_channel_offer_emoji(cid, sent, caption, parse_mode, btn_text, btn_u
         logger.warning("Channel offer emoji fallback could not be updated: %s", type(exc).__name__)
 
 
+def _detail_ui_emoji_id(key):
+    # Never infer a logo from its alternative Unicode character or reuse a
+    # mismatched generic fallback (for example a rocket for a price label).
+    reviewed = {"stock": "5231200819986047254", "stats": "5231200819986047254",
+                "shield": "5352888345972187597", "done": "5325536405093384220"}
+    candidates = [(CUSTOM_EMOJIS or {}).get(key), reviewed.get(key)]
+    return next((str(eid) for eid in candidates if _is_service_animated(eid)), None)
+
+
+def _detail_ui_tag(key, fallback):
+    eid = _detail_ui_emoji_id(key)
+    return f'<tg-emoji emoji-id="{eid}">{safe_html(fallback)}</tg-emoji>' if eid else fallback
+
+
+def _send_owner_stock_notice(service):
+    sid = str(service.get("id") or service.get("product_id"))
+    name = _sanitize_provider_text(service.get("name") or "خدمة")
+    icon = _service_icon(sid, name, service)
+    fallback = _service_visual_fallback(_service_icon_identity(sid, name, service))
+    tag = _service_tag(icon) or safe_html(fallback)
+    amount = format_price(calculate_service_price(service), "EGP")
+    caption = stock_notice(name[:180], tag, f"{service.get('stock')} قطعة", amount,
+                           heading_icon=_detail_ui_tag("plus", "➕"), stock_icon=_detail_ui_tag("stats", "📊"), price_icon=_detail_ui_tag("price", "💰"))
+    mk = InlineKeyboardMarkup(row_width=1).add(mk_inline_btn(
+        "🛒 اشتري الآن", animation_id=icon, style="success", callback_data=f"srv_{sid}"))
+    bot.send_message(int(ADMIN_ID), caption, parse_mode="HTML", reply_markup=mk)
+
+
 def _build_channel_safe_markup(btn_text, btn_url, promo_id=None, sid=None, icon=None):
     """إنشاء أزرار متوافقة 100% مع القنوات (زر الشراء المباشر فقط)."""
     mk = InlineKeyboardMarkup(row_width=1)
@@ -8389,6 +8419,22 @@ def admin_api_promo_card():
     if not btn_url:
         btn_url = f"https://t.me/TheSmartServices_bot?start=srv_{sid}" if sid else "https://t.me/TheSmartServices_bot"
 
+    is_stock_notice = card_type == 'stock_alert'
+    stock_number = None
+    if is_stock_notice:
+        stock_service, _ = _find_service_by_callback_id(sid, include_unavailable=True)
+        if not stock_service or _service_availability(stock_service) != "available":
+            return jsonify({"ok": False, "error": "اختر خدمة متوفرة لإعلان المخزون"}), 400
+        service_name = _sanitize_provider_text(stock_service.get("name") or stock_service.get("title") or "خدمة")
+        price_egp = calculate_service_price(stock_service)
+        stock_number = stock_service.get("stock") if stock_service.get("stock") is not None else stock_service.get("quantity")
+        if stock_number is None:
+            return jsonify({"ok": False, "error": "كمية المخزون غير مؤكدة"}), 400
+        stock_text = str(stock_number)
+        btn_text = "🛒 اشتري الآن"
+        btn_url = f"https://t.me/TheSmartServices_bot?start=srv_{sid}"
+        image_url = image_data = ""
+
     fx = get_usd_egp_rate() or 50.0
     def _fmt_p(val):
         try:
@@ -8410,11 +8456,11 @@ def admin_api_promo_card():
     _header_cands.extend([v for k, v in _em_map.items() if str(k).startswith('pack_')][:8])
     service_icon = _service_icon(sid, service_name) if sid else None
     try:
-        offer_tag = resolve_offer_emoji_tag(bot, service_icon or data.get('offer_emoji_id'), candidates=_header_cands,
+        offer_tag = (_service_tag(service_icon) or safe_html(_service_visual_fallback(_service_icon_identity(sid, service_name)))) if is_stock_notice else resolve_offer_emoji_tag(bot, service_icon or data.get('offer_emoji_id'), candidates=_header_cands,
                                              fallback_emoji=_header_fb, allow_static_fallback=bool(service_icon))
     except ValueError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 400
-    if service_icon and '<tg-emoji' not in offer_tag:
+    if not is_stock_notice and service_icon and '<tg-emoji' not in offer_tag:
         offer_tag = _service_tag(service_icon)
     _svc_prefix = (offer_tag + " ") if service_icon else ""
 
@@ -8436,7 +8482,13 @@ def admin_api_promo_card():
     d_esc = _html.escape(_strip_tags(details))
 
     parse_mode = "HTML"
-    if card_type == 'price_increase':
+    if is_stock_notice:
+        service_symbol = _service_visual_fallback(_service_icon_identity(sid, service_name))
+        icon_markup = _service_tag(service_icon) or safe_html(service_symbol)
+        caption = stock_notice(service_name[:180], icon_markup, f"{stock_number} قطعة", _fmt_p(price_egp),
+                               heading_icon=_detail_ui_tag("plus", "➕"), stock_icon=_detail_ui_tag("stats", "📊"), price_icon=_detail_ui_tag("price", "💰"))
+        offer_tag = icon_markup
+    elif card_type == 'price_increase':
         lines = [
             f"{_em('price_up', '📈')} <b>{offer_heading or 'زيادة السعر / Price increased'}</b>",
             "",
@@ -8519,7 +8571,7 @@ def admin_api_promo_card():
         caption = lines[0] + "\n" + _html.escape("\n".join(lines[1:]).strip()[:800])
 
     # تطبيق السعر الجديد أو العرض فوراً في البوت والموقع إذا تم تفعيل الخيار
-    apply_price_now = bool(data.get('apply_price_now', True))
+    apply_price_now = not is_stock_notice and bool(data.get('apply_price_now', True))
     price_updated_msg = ""
     if apply_price_now and sid and str(price_egp or '').strip() != "":
         try:
@@ -8604,7 +8656,7 @@ def admin_api_promo_card():
             photo_bytes = None
 
     # Auto-generate crisp live-price poster from clean {sid}.base.jpg (zero double-stamping!)
-    if not photo_bytes and not is_video_data and not is_video_url and sid:
+    if not is_stock_notice and not photo_bytes and not is_video_data and not is_video_url and sid:
         try:
             _svc_card = None
             if isinstance(CUSTOM_SERVICES, dict) and sid in CUSTOM_SERVICES:
@@ -8671,7 +8723,7 @@ def admin_api_promo_card():
             pass
     if not share_photo_url and is_custom_ext_url:
         share_photo_url = image_url
-    if not share_photo_url and sid:
+    if not is_stock_notice and not share_photo_url and sid:
         pub_base = get_public_base_url()
         _pq = f"?p={_p_val:g}" if _p_val else ""
         share_photo_url = f"{pub_base}/api/poster/{sid}.jpg{_pq}" if pub_base.startswith("https://") else _poster_public_url(sid, price_egp=_p_val)
@@ -14146,8 +14198,20 @@ def admin_api_custom_service():
     with DB_LOCK:
         if not isinstance(CUSTOM_SERVICES, dict):
             CUSTOM_SERVICES.clear() if isinstance(CUSTOM_SERVICES, dict) else None
+        previous_stock = (CUSTOM_SERVICES.get(sid) or {}).get("stock", 0)
         CUSTOM_SERVICES[sid] = srv_obj
         save_json_file(CUSTOM_SERVICES_FILE, CUSTOM_SERVICES)
+    # A manual addition gets a private owner confirmation. The existing
+    # explicitly-targeted stock-alert publisher is used for customer broadcasts.
+    try:
+        increased = ("stock" in data and str(data["stock"]).strip().isdigit() and stock_val > int(previous_stock or 0) and srv_obj.get("is_active"))
+    except (TypeError, ValueError, OverflowError):
+        increased = False
+    if increased:
+        try:
+            _send_owner_stock_notice(srv_obj)
+        except Exception:
+            logger.warning("Owner stock notice could not be confirmed")
     _SERVICES_CACHE["last_fetched"] = 0.0
     _invalidate_and_refresh_posters([sid])
     _request_live_bot_data_sync()
@@ -29480,187 +29544,176 @@ def _find_service_by_callback_id(raw_id, include_unavailable=False):
             sel = _match(candidate)
     return sel, services
 
-def send_service_promo_view(chat_id, selected, delete_msg_id=None):
-    """عرض بوستر الخدمة الاحترافي + أزرار الشراء + بطاقة التفاصيل باللغة المختارة للعميل."""
-    service_id = str(selected.get('id') or selected.get('product_id'))
+def _service_detail_kind(service, lang):
+    en = lang == "en"
+    dtype = str(service.get("delivery_type") or "").lower()
+    if service.get("ext_is_invitation") or service.get("is_invitation") or service.get("its_invation"):
+        return "Email invitation" if en else "دعوة على البريد"
+    if dtype == "account":
+        return "Account" if en else "حساب جاهز"
+    if dtype in ("code", "key", "voucher"):
+        return "Activation code" if en else "كود تفعيل"
+    if dtype == "link":
+        return "Activation link" if en else "رابط تفعيل"
+    return "Digital service" if en else "خدمة رقمية"
+
+
+def _detail_markup(chat_id, selected, lang, icon, qty, picking=False, custom_icons=True):
+    en = lang == "en"
+    sid = str(selected.get("id") or selected.get("product_id") or selected.get("service_id"))
+    name = selected.get("name") or selected.get("title") or ""
+    symbol = _service_visual_fallback(_service_icon_identity(sid, name, selected))
+    stock = selected.get("stock") if selected.get("stock") is not None else selected.get("quantity")
+    maxqty = stock_limit(stock)
+    token = service_token(sid)
+    mk = InlineKeyboardMarkup(row_width=5)
+    def btn(label, key=None, style=None, **kw):
+        if not custom_icons:
+            return InlineKeyboardButton(label, **kw)
+        return mk_inline_btn(label, key, style=style, **kw)
+    if _service_availability(selected) == "out_of_stock":
+        mk.row(btn("🔔 Notify me when available" if en else "🔔 نبهني عند التوفر",
+                   style="primary", animation_id=icon if custom_icons else None, callback_data=f"notify_stock_{sid}")
+               if custom_icons else InlineKeyboardButton("🔔 Notify me when available" if en else "🔔 نبهني عند التوفر", callback_data=f"notify_stock_{sid}"))
+    else:
+        quantities = list(range(1, maxqty + 1)) if picking else [v for v in (1,2,3,5) if v <= maxqty]
+        choices = [InlineKeyboardButton(f"{'• ' if v == qty else ''}{v}x",
+                                        callback_data=f"sdq:{token}:{v}") for v in quantities]
+        if picking:
+            for n in range(0, len(choices), 5):
+                mk.row(*choices[n:n+5])
+        else:
+            if maxqty > 1:
+                choices.append(InlineKeyboardButton("🔢", callback_data=f"sdq:{token}:pick"))
+            if choices:
+                mk.row(*choices)
+        url = _build_store_web_link(lang=lang, user_id=chat_id, path="/p/" + urllib.parse.quote(sid, safe=""))
+        url += ("&" if "?" in url else "?") + f"qty={qty}&qty_product={urllib.parse.quote(sid, safe='')}"
+        # The existing single-unit Telegram checkout remains unchanged. Multiple
+        # units use the existing website cart, never a loop of wallet debits.
+        if qty == 1:
+            label = f"{symbol} Buy in bot" if en else f"{symbol} شراء داخل البوت"
+            if custom_icons:
+                mk.row(mk_inline_btn(label, animation_id=icon, style="success", callback_data=f"buy_{sid}"))
+            else:
+                mk.row(InlineKeyboardButton(label, callback_data=f"buy_{sid}"))
+        website_label = ("🌐 Buy on website" if en else "🌐 شراء من الموقع") if qty == 1 else (
+            f"🌐 Continue {qty} units on website" if en else f"🌐 شراء {qty} قطع من الموقع")
+        mk.row(btn(website_label, "menu_website", "primary", url=url))
+    support_user = ADMIN_USERNAME.strip().lstrip("@")
+    if support_user:
+        mk.row(btn("🛡️ Support & warranty" if en else "🛡️ الدعم والضمان", "support", "primary",
+                   url=f"https://t.me/{support_user}"))
+    mk.row(btn("⬅️ Back" if en else "⬅️ رجوع", "back", "danger", callback_data="view_services"))
+    return mk
+
+
+def send_service_promo_view(chat_id, selected, delete_msg_id=None, *, quantity=1, edit_msg_id=None, picking=False):
+    """Native service table (same Telegram layout as welcome); graceful classic fallback."""
+    if int(chat_id) <= 0:
+        return
+    sid = str(selected.get("id") or selected.get("product_id") or selected.get("service_id"))
     lang, user_curr = get_user_lang_curr(chat_id)
-    s_name = _sanitize_provider_text(selected.get('name') or selected.get('title') or ('Service' if lang == 'en' else 'خدمة'))
-    retail_p = calculate_service_price(selected)
-    s_price = get_effective_price_for_user(selected, user_id=chat_id)
-    price_disp = format_price(s_price, user_curr)
-    if user_curr == 'USD':
-        price_disp = f"{price_disp} ({s_price} EGP)"
-    if s_price < retail_p:
-        price_disp += f" 🏷️ (سعر التاجر بدلاً من {retail_p:g} EGP)" if lang != 'en' else f" 🏷️ (Reseller price vs {retail_p:g} EGP)"
-
-    s_desc_clean = _format_customer_service_description(selected, lang=lang)
-    icon = get_service_icon(s_name)
-    avail_status = _service_availability(selected)
-    is_oos_view = (avail_status == 'out_of_stock')
-    raw_stock = selected.get('stock') if selected.get('stock') is not None else selected.get('quantity')
-    if is_oos_view:
-        stock_val = 'Out of Stock' if lang == 'en' else 'نفد'
-    else:
-        stock_val = str(raw_stock) if raw_stock is not None else ('In Stock' if lang == 'en' else 'متوفر')
-    # Display the locally recorded, deduplicated completed units, including zero.
-    sold_count = _store_sales().get(service_id, 0)
-    raw_cat = (selected.get('category') or '').strip()
-    cat_key, cat_label = categorize_service(selected)
-    cat_display = _infer_customer_category(s_name, raw_cat, s_desc_clean)
-
-    is_manual = selected.get('fulfillment') == 'manual' or selected.get('delivery_type') == 'manual'
-    is_invite_srv = bool(selected.get('ext_is_invitation') or selected.get('is_invitation') or selected.get('its_invation'))
-    needs_input = bool(selected.get('requires_customer_input') or is_invite_srv)
-    delivery_type = _provider_delivery_label(selected, lang=lang)
+    en = lang == "en"
+    name = _sanitize_provider_text(selected.get("name") or selected.get("title") or ("Service" if en else "خدمة"))
+    retail = calculate_service_price(selected)
+    price = get_effective_price_for_user(selected, user_id=chat_id)
+    price_disp = format_price(price, user_curr)
+    if user_curr == "USD":
+        price_disp += f" ({price:g} EGP)"
+    stock = selected.get("stock") if selected.get("stock") is not None else selected.get("quantity")
+    available = _service_availability(selected) == "available"
+    limit = stock_limit(stock) if available else 0
+    qty = max(1, min(quantity, limit or 1))
+    stock_disp = str(stock) if stock is not None and available else (
+        ("Available" if en else "متوفر") if available else ("Out of stock" if en else "نفد"))
     _, dur_pill, war_en, war_ar, _, _ = _extract_poster_meta(selected)
-    war_txt = war_en if lang == 'en' else war_ar
-    dur_txt = _provider_duration_label(dur_pill, lang=lang)
-    needs_cust_input = bool(selected.get('requires_customer_input') or is_invite_srv)
-    cust_input_fmt = str(selected.get('customer_input_format') or '').strip()
-    variants_list = selected.get('variants') if isinstance(selected.get('variants'), list) else []
-
-    support_user = ADMIN_USERNAME.strip().lstrip('@')
-    support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/emadabdelhailm"
-    deep_buy_url = f"https://t.me/{(_BOT_UNAME_CACHE.get('uname') or 'TheSmartServices_bot').lstrip('@')}?start=srv_{service_id}"
-
-    style_cfg = _get_bot_style_cfg()
-    p_btn_st = style_cfg.get("primary_btn")
-    s_btn_st = style_cfg.get("secondary_btn")
-    service_icon = _service_icon(service_id, s_name, selected)
-    if is_oos_view:
-        promo_markup = InlineKeyboardMarkup(row_width=2)
-        promo_markup.add(
-            mk_inline_btn("🔔 Notify me when available" if lang == 'en' else "🔔 نبهني عند التوفر", animation_id=service_icon, style=p_btn_st, callback_data=f"notify_stock_{service_id}")
-        )
-        promo_markup.add(
-            mk_inline_btn("🛡️ Support & Warranty" if lang == 'en' else "🛡️ الدعم والضمان", 'support', style=s_btn_st, url=support_url)
-        )
-        promo_markup.row(
-            mk_inline_btn("↩️ Services" if lang == 'en' else "↩️ الخدمات", 'all_services', style=s_btn_st, callback_data="view_services"),
-            mk_inline_btn("🏠 Home" if lang == 'en' else "🏠 الرئيسية", 'home', style=s_btn_st, callback_data="back_welcome"),
-        )
+    duration = _provider_duration_label(dur_pill, lang=lang)
+    warranty = war_en if en else war_ar
+    delivery = _provider_delivery_label(selected, lang=lang)
+    sold = _store_sales().get(sid, 0)
+    labels = ["Price", "Stock", "Duration", "Warranty", "Type", "Delivery", "Sold"] if en else [
+        "السعر", "المخزون", "المدة", "الضمان", "النوع", "التسليم", "تم بيع"]
+    values = [price_disp, stock_disp, duration, warranty, _service_detail_kind(selected, lang), delivery, sold]
+    rows = list(zip(labels, values))
+    row_icons = dict(zip(labels, [(_detail_ui_emoji_id(k), e) for k,e in (
+        ("price","💰"), ("stock","📊"), ("clock","⏳"), ("shield","🛡️"), ("key","🔑"), ("done","✅"), ("stats","📈"))]))
+    detail = _format_customer_service_description(selected, lang=lang)
+    if sid in ACTIVE_OFFERS:
+        detail = ("Limited-time offer!\n" if en else "عرض خاص لفترة محدودة!\n") + detail
+    if price < retail:
+        detail += (f"\nReseller price vs {retail:g} EGP" if en else f"\nسعر التاجر بدلاً من {retail:g} EGP")
+    if selected.get("requires_customer_input") or selected.get("ext_is_invitation") or selected.get("is_invitation") or selected.get("its_invation"):
+        detail += ("\nRequired at order: " if en else "\nمطلوب عند الطلب: ") + str(
+            selected.get("customer_input_format") or ("Email / account details" if en else "البريد الإلكتروني / بيانات التفعيل"))
+    variants = selected.get("variants")
+    if isinstance(variants, list) and variants:
+        detail += ("\nOptions: " if en else "\nالخيارات: ") + " • ".join(
+            str(v.get("name") or "") if isinstance(v,dict) else str(v) for v in variants[:4])
+    if available:
+        footer = (f"Selected: {qty}x • Total: {format_price(price * qty, user_curr)}\nChoose quantity below."
+                  if en else f"الكمية: {qty}x • الإجمالي: {format_price(price * qty, user_curr)}\nاختر الكمية من الأسفل.")
+        if qty > 1:
+            footer += ("\nMultiple units are completed on the website." if en else "\nشراء أكثر من قطعة يتم من الموقع.")
     else:
-        promo_markup = InlineKeyboardMarkup(row_width=1).add(
-            mk_inline_btn(f"✅ Buy Now • {price_disp}" if lang == 'en' else f"✅ شراء الآن • {price_disp}", animation_id=service_icon, style=p_btn_st, callback_data=f"buy_{service_id}"),
-            mk_inline_btn("🛡️ Support & Warranty" if lang == 'en' else "🛡️ الدعم والضمان", 'support', style=s_btn_st, url=support_url),
-            mk_inline_btn("🛍️ Back to Store" if lang == 'en' else "🛍️ العودة للمتجر", 'all_services', style=s_btn_st, callback_data="view_services")
-        )
-
-    if delete_msg_id:
-        try: bot.delete_message(chat_id, delete_msg_id)
-        except Exception: pass
-
-    spark_em = _service_tag(service_icon) or _service_visual_fallback(_service_icon_identity(service_id, s_name, selected))
-    fire_em = tg_emoji('fire', '🔥')
-    if lang == 'en':
-        offer_line = f"{fire_em} <b>Special Limited-Time Offer!</b>\n" if str(service_id) in ACTIVE_OFFERS else ""
-        input_line = f"\n✍️ Required at order: <code>{safe_html(cust_input_fmt or 'Account / Email')}</code>" if needs_cust_input else ""
-        var_line = f"\n🎛️ Options: {safe_html(', '.join(str(v.get('name') or v) for v in variants_list[:4]))}" if variants_list else ""
-        header_text = (
-            f"{spark_em} <b>{safe_html(s_name)}</b>\n"
-            f"────────────────────────────\n"
-            f"{offer_line}"
-            f"🏷️ Category: {safe_html(cat_display)}\n"
-            f"👤 Seller: {safe_html(ADMIN_USERNAME)}\n"
-            f"💵 Price: <code>{safe_html(price_disp)}</code>\n"
-            f"📌 Type: {safe_html(delivery_type)}\n"
-            f"⏳ Duration: {safe_html(dur_txt)}\n"
-            f"🛡️ Warranty: {safe_html(war_txt)}\n"
-            f"🎁 Stock: <code>{safe_html(stock_val)}</code>\n"
-            f"📊 Sold: <code>{safe_html(sold_count)}</code>"
-            f"{input_line}{var_line}"
-        )
-    else:
-        offer_line = f"{fire_em} <b>عرض خاص متاح لفترة محدودة!</b>\n" if str(service_id) in ACTIVE_OFFERS else ""
-        input_line = f"\n✍️ مطلوب عند الطلب: <code>{safe_html(cust_input_fmt or 'بريدك الإلكتروني / بيانات التفعيل')}</code>" if needs_cust_input else ""
-        var_line = f"\n🎛️ الخيارات المتاحة: {safe_html(' • '.join(str(v.get('name') or v) for v in variants_list[:4]))}" if variants_list else ""
-        header_text = (
-            f"{spark_em} <b>{safe_html(s_name)}</b>\n"
-            f"────────────────────────────\n"
-            f"{offer_line}"
-            f"🏷️ الفئة: {safe_html(cat_display)}\n"
-            f"👤 البائع: {safe_html(ADMIN_USERNAME)}\n"
-            f"💵 السعر: <code>{safe_html(price_disp)}</code>\n"
-            f"📌 التسليم: {safe_html(delivery_type)}\n"
-            f"⏳ المدة: {safe_html(dur_txt)}\n"
-            f"🛡️ الضمان: {safe_html(war_txt)}\n"
-            f"🎁 المتاح: <code>{safe_html(stock_val)}</code>\n"
-            f"📊 تم بيع: <code>{safe_html(sold_count)}</code>"
-            f"{input_line}{var_line}"
-        )
-
-    visible_hdr_len = len(re.sub(r'<[^>]+>', '', header_text))
-    max_desc_len = max(350, 985 - visible_hdr_len)
-    overflow_desc = ""
-    if s_desc_clean and len(s_desc_clean) > max_desc_len:
-        split_limit = max(240, max_desc_len - 55)
-        cut_pos = s_desc_clean.rfind('\n', 0, split_limit)
-        if cut_pos < int(split_limit * 0.45):
-            cut_pos = s_desc_clean.rfind(' ', 0, split_limit)
-        if cut_pos < int(split_limit * 0.45):
-            cut_pos = split_limit
-        head_desc = s_desc_clean[:cut_pos].rstrip()
-        overflow_desc = s_desc_clean[cut_pos:].lstrip()
-        cont_note = "\n\n👇 Full details continue below..." if lang == 'en' else "\n\n👇 تكملة تفاصيل الخدمة الكاملة بالأسفل..."
-        caption_text = f"{header_text}\n\n{safe_html(head_desc)}{cont_note}"
-    else:
-        desc_part = safe_html(s_desc_clean)
-        caption_text = f"{header_text}\n\n{desc_part}" if desc_part else header_text
-    full_text_msg = f"{header_text}\n\n{safe_html(s_desc_clean)}" if s_desc_clean else header_text
-    photo_markup = None if overflow_desc else promo_markup
-    promo_eff_kw = _effect_kwargs_for(chat_id, "fire" if str(service_id) in ACTIVE_OFFERS else "like")
-
-    sent_ok = False
-    ov_entry = SERVICE_OVERRIDES.get(str(service_id)) if isinstance(SERVICE_OVERRIDES, dict) else None
-    has_custom_poster = bool(isinstance(ov_entry, dict) and ov_entry.get('custom_poster'))
-    custom_poster_path = os.path.join(POSTERS_DIR, f"{service_id}.jpg")
-    # Always send live price-bearing poster (re-stamping {sid}.base.jpg if custom/AI art exists)
-    poster_buf = generate_service_poster_bytes(
-        selected,
-        use_ai=False,
-        price_override=s_price,
-        old_price_override=(retail_p if retail_p > s_price else 0),
-    )
-    if poster_buf:
+        footer = "Notify me when available." if en else "فعّل التنبيه عند توفر المخزون."
+    icon = _service_icon(sid, name, selected)
+    alternative = _service_visual_fallback(_service_icon_identity(sid, name, selected))
+    profile = dict(lang=lang, title=name[:180], icon=icon, alternative=alternative, rows=rows,
+                   description=detail[:12000], footer=footer, row_icons=row_icons)
+    mk = _detail_markup(chat_id, selected, lang, icon, qty, picking)
+    status = send_native_details(BOT_TOKEN, chat_id, build_details(**profile), mk, edit_message_id=edit_msg_id)
+    if status == "rejected":
+        mk = _detail_markup(chat_id, selected, lang, icon, qty, picking, custom_icons=False)
+        status = send_native_details(BOT_TOKEN, chat_id, build_details(**profile, use_custom=False), mk, edit_message_id=edit_msg_id)
+    if status == "rejected":
+        fallback = classic_details(**{**profile, "description": detail[:2000]})
         try:
-            bot.send_photo(chat_id, poster_buf, caption=caption_text, reply_markup=photo_markup, parse_mode="HTML", **promo_eff_kw)
-            sent_ok = True
-        except Exception as e:
-            logger.warning("Failed sending generated live-price poster: %s", e)
-
-    if not sent_ok and (selected.get('is_custom') or has_custom_poster) and os.path.exists(custom_poster_path):
+            if edit_msg_id:
+                bot.edit_message_text(fallback, chat_id, edit_msg_id, reply_markup=mk, parse_mode="HTML")
+            else:
+                bot.send_message(chat_id, fallback, reply_markup=mk, parse_mode="HTML")
+            status = "accepted"
+        except Exception:
+            # If editing a rich message is explicitly unsupported, send no duplicate
+            # after an ambiguous delivery failure; the original controls remain.
+            logger.warning("Classic service details could not be confirmed")
+    if status == "accepted" and delete_msg_id and delete_msg_id != edit_msg_id:
         try:
-            with open(custom_poster_path, 'rb') as pf:
-                bot.send_photo(chat_id, pf, caption=caption_text, reply_markup=photo_markup, parse_mode="HTML", **promo_eff_kw)
-            sent_ok = True
+            bot.delete_message(chat_id, delete_msg_id)
         except Exception:
             pass
 
-    if not sent_ok and isinstance(ov_entry, dict) and str(ov_entry.get('image_url') or '').startswith('http'):
-        try:
-            bot.send_photo(chat_id, str(ov_entry.get('image_url')), caption=caption_text, reply_markup=photo_markup, parse_mode="HTML", **promo_eff_kw)
-            sent_ok = True
-        except Exception:
-            pass
 
-    if not sent_ok:
-        logo_url = selected.get('image_url') or selected.get('banner_img') or get_service_logo_url(s_name)
-        if logo_url and str(logo_url).startswith('http'):
-            try:
-                bot.send_photo(chat_id, logo_url, caption=caption_text, reply_markup=photo_markup, parse_mode="HTML", **promo_eff_kw)
-                sent_ok = True
-            except Exception:
-                pass
+@bot.callback_query_handler(func=lambda call: str(call.data or "").startswith("sdq:"))
+def handle_service_detail_quantity(call):
+    if private_telegram_actor(call) is None:
+        return
+    parsed = parse_quantity_callback(call.data)
+    if not parsed:
+        return bot.answer_callback_query(call.id)
+    token, choice = parsed
+    cid = call.message.chat.id
+    lang, _ = get_user_lang_curr(cid)
+    services = get_available_services(include_unavailable=True) or []
+    matches = [s for s in services if service_token(s.get("id") or s.get("product_id") or s.get("service_id")) == token]
+    if len(matches) != 1 or _service_availability(matches[0]) != "available":
+        return bot.answer_callback_query(call.id, "Service unavailable" if lang == "en" else "الخدمة غير متاحة", show_alert=True)
+    s = matches[0]
+    stock = s.get("stock") if s.get("stock") is not None else s.get("quantity")
+    if choice != "pick" and choice > stock_limit(stock):
+        return bot.answer_callback_query(call.id, "Quantity exceeds stock" if lang == "en" else "الكمية أكبر من المخزون", show_alert=True)
+    if not _ensure_required_group_membership(cid, lang=lang, next_action=f"srv_{s.get('id') or s.get('product_id')}", call_id=call.id):
+        return
+    bot.answer_callback_query(call.id)
+    send_service_promo_view(cid, s, quantity=choice if choice != "pick" else 1,
+                            edit_msg_id=call.message.message_id, picking=choice == "pick")
 
-    if sent_ok and overflow_desc:
-        cont_hdr = f"📋 <b>Full Details — {safe_html(s_name)}:</b>" if lang == 'en' else f"📋 <b>التفاصيل الكاملة للخدمة — {safe_html(s_name)}:</b>"
-        bot.send_message(chat_id, f"{cont_hdr}\n────────────────────────────\n{safe_html(overflow_desc)}", reply_markup=promo_markup, parse_mode="HTML")
-
-    if not sent_ok:
-        bot.send_message(chat_id, full_text_msg, reply_markup=promo_markup, parse_mode="HTML", **promo_eff_kw)
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('srv_'))
 def show_details(call):
+    if private_telegram_actor(call) is None:
+        return
     service_id = call.data.split('_', 1)[1]
     lang, _ = get_user_lang_curr(call.message.chat.id)
     if not _ensure_required_group_membership(call.message.chat.id, lang=lang, next_action=f"srv_{service_id}", call_id=call.id):
