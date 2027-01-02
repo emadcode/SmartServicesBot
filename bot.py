@@ -26,6 +26,7 @@ from smart_core.access_security import (SlidingRateLimit, client_ip, staff_route
                                         private_telegram_actor, consume_wallet_confirmation, finite_cent_amount, safe_activity_label)
 from smart_core import provider_catalog
 from smart_core.welcome_rich import send_native_welcome
+from smart_core.profile_rich import (private_profile_message, member_since, referral_link, referral_share_url, send_native_profile)
 from smart_core.service_details import (build_details, classic_details, send_native_details,
                                         parse_quantity_callback, stock_limit, service_token, stock_notice)
 from smart_core.text_utils import (
@@ -1541,7 +1542,7 @@ def _strip_markup_custom_emojis(reply_markup):
                 for btn in (row or []):
                     bdict = {}
                     for attr in ('text', 'url', 'callback_data', 'web_app', 'switch_inline_query',
-                                 'switch_inline_query_current_chat', 'callback_game', 'pay', 'login_url', 'style'):
+                                 'switch_inline_query_current_chat', 'callback_game', 'pay', 'login_url', 'copy_text', 'style'):
                         val = getattr(btn, attr, None)
                         if val is not None:
                             bdict[attr] = val
@@ -28183,6 +28184,8 @@ def my_orders_callback_handler(call):
 
 @bot.callback_query_handler(func=lambda call: call.data == 'my_account_cb')
 def my_account_callback_handler(call):
+    if private_telegram_actor(call) is None:
+        return
     try: bot.answer_callback_query(call.id)
     except: pass
     fake_msg = type('Msg', (), {'chat': call.message.chat, 'from_user': call.from_user, 'text': 'حسابي'})()
@@ -28220,11 +28223,109 @@ def bot_guide_callback_handler(call):
         )
     bot.send_message(chat_id, txt, reply_markup=mk, parse_mode="HTML")
 
+_PROFILE_REVIEWED_ICONS = {
+    "orders": "6129468551062366032",    # Lumpre: parcel
+    "referral": "5449800250032143374",  # BirthdayCollection: gift
+    "share": "5253742260054409879",     # NewsEmoji: envelope
+    "copy": "5271604874419647061",      # NewsEmoji: chain link
+    "settings": "5341715473882955310",  # NewsEmoji: gear
+    "switch": "6161328919111800235",    # Lumpre: double chevrons
+    "back_ar": "5416117059207572332",   # NewsEmoji: right arrow
+    "back_en": "6161106628784427547",   # Lumpre: left arrow
+}
+
+
+def _profile_icon_id(key, animated=True):
+    eid = _PROFILE_REVIEWED_ICONS.get(key)
+    return eid if animated and _is_service_animated(eid) else None
+
+
+def _profile_markup(chat_id, lang, link, simple=False, animated=True):
+    en = lang == "en"
+    mk = InlineKeyboardMarkup(row_width=2)
+    def button(label, key, **kwargs):
+        return mk_inline_btn(label, animation_id=_profile_icon_id(key, animated), **kwargs)
+    mk.row(button("📦 Orders" if en else "📦 طلباتي", "orders",
+                  style="primary", callback_data="my_orders_cb"),
+           button("🎁 Refer & earn" if en else "🎁 ادعُ واكسب", "referral",
+                  style="success", callback_data="ref_menu"))
+    if link:
+        copy_label = "🔗 Copy invite link" if en else "🔗 نسخ رابط الدعوة"
+        try:
+            from telebot.types import CopyTextButton
+            if "copy_text" not in _INLINE_BTN_PARAMS:
+                raise TypeError("copy button not supported")
+            copy_button = button(copy_label, "copy", style="primary", copy_text=CopyTextButton(text=link))
+        except (ImportError, TypeError):
+            copy_button = button(copy_label, "copy", style="primary", callback_data="profile_copy_ref")
+        mk.row(button("✉️ Share referral link" if en else "✉️ مشاركة رابط الدعوة", "share",
+                      style="primary", url=referral_share_url(link,lang)), copy_button)
+    mk.row(button("⚙️ Settings" if en else "⚙️ الإعدادات", "settings", style="primary", callback_data="profile_settings"))
+    mk.row(button(("🔄 Switch to rich look" if en else "🔄 التبديل للشكل المتطور") if simple else
+                  ("🔄 Switch to simple look" if en else "🔄 التبديل للشكل البسيط"), "switch",
+                  style="primary", callback_data="profile_view:rich" if simple else "profile_view:simple"))
+    mk.row(button("⬅️ Back" if en else "➡️ رجوع", "back_en" if en else "back_ar",
+                  style="danger", callback_data="back_welcome"))
+    return mk
+
+@bot.callback_query_handler(func=lambda call: call.data in ("profile_view:rich", "profile_view:simple"))
+def handle_profile_view(call):
+    if private_telegram_actor(call) is None:
+        return
+    uid = str(call.message.chat.id)
+    with DB_LOCK:
+        db = load_db()
+        if not isinstance(db.get(uid), dict):
+            return bot.answer_callback_query(call.id)
+        # Persist only a harmless presentation preference, never financial fields.
+        db[uid]["profile_simple_view"] = call.data == "profile_view:simple"
+        save_db(db)
+    bot.answer_callback_query(call.id)
+    fake_message = type("Msg", (), {"chat":call.message.chat,"from_user":call.from_user,"text":"حسابي"})()
+    basic_buttons(fake_message)
+
+
+@bot.callback_query_handler(func=lambda call: call.data == "profile_copy_ref")
+def handle_profile_copy_ref(call):
+    if private_telegram_actor(call) is None:
+        return
+    cid = call.message.chat.id
+    lang, _ = get_user_lang_curr(cid)
+    link = referral_link(_get_bot_username_safe(), cid)
+    bot.answer_callback_query(call.id)
+    bot.send_message(cid, ("Copy your invite link:" if lang == "en" else "اضغط لنسخ رابط دعوتك:") +
+                     f"\n<code>{safe_html(link)}</code>", parse_mode="HTML")
+
+
+@bot.callback_query_handler(func=lambda call: call.data == "profile_settings")
+def handle_profile_settings(call):
+    if private_telegram_actor(call) is None:
+        return
+    cid = call.message.chat.id
+    lang, curr = get_user_lang_curr(cid)
+    en = lang == "en"
+    bot.answer_callback_query(call.id)
+    mk = InlineKeyboardMarkup(row_width=1)
+    mk.row(mk_inline_btn("🌐 العربية (EGP)" if en else "🌐 English (USD)", "menu_lang",
+                         style="primary", callback_data="toggle_lang"))
+    mk.row(mk_inline_btn(("💵 Currency: " if en else "💵 العملة: ") + str(curr),
+                         style="primary", callback_data="toggle_currency"))
+    mk.row(mk_inline_btn("💳 Top up wallet" if en else "💳 شحن المحفظة", "menu_topup", style="success", callback_data="start_recharge"))
+    support_user = ADMIN_USERNAME.strip().lstrip("@")
+    if support_user:
+        mk.row(mk_inline_btn("💬 Support" if en else "💬 الدعم (تأخر الرصيد)", "menu_support",
+                             style="primary", url=f"https://t.me/{support_user}"))
+    mk.row(mk_inline_btn("⬅️ Back to profile" if en else "⬅️ العودة للحساب", style="danger", callback_data="my_account_cb"))
+    bot.send_message(cid, "⚙️ Profile settings" if en else "⚙️ إعدادات الحساب", reply_markup=mk)
+
+
 @bot.message_handler(func=lambda msg: is_btn(msg, 'account') or is_btn(msg, 'orders') or (msg.text and msg.text.strip().lower() in ['حسابي', 'محفظتي', 'رصيدي', '/account', 'طلباتي', '/orders', 'my account', 'my orders']))
 def basic_buttons(message):
+    if not private_profile_message(message):
+        return
     uid_str = str(message.chat.id)
     user = get_user(message.chat.id, message.from_user.username)
-    lang = user.get('lang', 'ar')
+    lang, user_curr = get_user_lang_curr(message.chat.id)
     if is_btn(message, 'account') or (message.text and message.text.strip().lower() in ['حسابي', 'محفظتي', 'رصيدي', '/account', 'my account']):
         last_deposit_text = ""
         with DB_LOCK:
@@ -28277,10 +28378,11 @@ def basic_buttons(message):
             tier_val = "⭐ Pro"
         else:
             tier_val = "🌱 Starter"
-        bot_uname_clean = str(globals().get('BOT_USERNAME') or '').lstrip('@').strip()
-        ref_link_val = f"https://t.me/{bot_uname_clean}?start=ref_{uid_str}" if bot_uname_clean else ""
-        ref_earn_val = f"{round(refs_cnt * 5.0, 2)} EGP"
-        reg_at_val = str(user.get('created_at') or user.get('joined_at') or '')[:10]
+        ref_link_val = referral_link(_get_bot_username_safe(), uid_str)
+        ref_earned = finite_cent_amount(user.get("referral_earnings", 0), allow_zero=True)
+        disp_curr = "USD" if user_curr == "USD" else "EGP"
+        ref_earn_val = format_price(ref_earned, disp_curr) if ref_earned is not None else "—"
+        reg_at_val = member_since(user, _format_egypt_time)
         last_act_val = str(user.get('last_seen') or '')[:16]
 
         profile_values = {
@@ -28288,10 +28390,10 @@ def basic_buttons(message):
             "user_id": str(message.chat.id),
             "display_name": disp_name_val,
             "membership_level": tier_val,
-            "balance": f"{bal} EGP",
+            "balance": format_price(bal, disp_curr),
             "balance_usd": str(bal_usd),
             "total_deposits": f"{round(total_deposits_egp, 2)} EGP",
-            "total_spent": f"{total_spent_val} EGP",
+            "total_spent": format_price(total_spent_val, disp_curr),
             "total_orders": f"{len(user_orders_list)}" if lang == 'en' else f"{len(user_orders_list)} طلب",
             "active_subscriptions": "",
             "accepted_referrals": str(refs_cnt),
@@ -28331,16 +28433,23 @@ def basic_buttons(message):
                     f"{dep_html}</blockquote>\n"
                     f"👇 <b>اختر العملية المطلوبة:</b>"
                 )
-        support_user = ADMIN_USERNAME.strip().lstrip('@')
-        support_url = f"https://t.me/{support_user}" if support_user else "https://t.me/"
-        lang_btn = mk_inline_btn("🌐 English ($ USD)" if lang == 'ar' else "🌐 العربية (EGP)", 'menu_lang', style=None, callback_data="toggle_lang")
-        markup = InlineKeyboardMarkup(row_width=2).add(
-            mk_inline_btn("💳 Top Up Wallet" if lang == 'en' else "💳 شحن المحفظة / إيداع", 'menu_topup', style="success", callback_data="start_recharge"),
-            mk_inline_btn("🎁 Invite a Friend" if lang == 'en' else "🎁 ادعُ صديقًا", 'menu_referrals', style=None, callback_data="ref_menu"),
-            mk_inline_btn("📦 My Orders" if lang == 'en' else "📦 سجل طلباتي واشتراكاتي", 'menu_orders', style=None, callback_data="my_orders_cb"),
-            lang_btn,
-            mk_inline_btn("💬 Support" if lang == 'en' else "💬 الدعم (تأخر الرصيد)", 'menu_support', style=None, url=support_url)
-        )
+        simple = bool(user.get("profile_simple_view", False))
+        markup = _profile_markup(message.chat.id, lang, ref_link_val, simple)
+        if not simple:
+            path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets",
+                                "profile_banner_en.jpg" if lang == "en" else "profile_banner_ar.jpg")
+            if send_native_profile(BOT_TOKEN, message.chat.id, values=profile_values, lang=lang,
+                                   markup=markup, banner_path=path):
+                return
+            # An explicit rejection permits a compatibility attempt with the same banner,
+            # preserving ordinary Unicode symbols instead of removing all button icons.
+            markup = _profile_markup(message.chat.id, lang, ref_link_val, simple, animated=False)
+            if send_native_profile(BOT_TOKEN, message.chat.id, values=profile_values, lang=lang,
+                                   markup=markup, banner_path=path):
+                return
+            if send_native_profile(BOT_TOKEN, message.chat.id, values=profile_values, lang=lang,
+                                   markup=markup, banner_path=None):
+                return
         bot.send_message(message.chat.id, text, reply_markup=markup, parse_mode="HTML")
 
     elif is_btn(message, 'orders') or (message.text and message.text.strip().lower() in ['طلباتي', '/orders', 'my orders']):
