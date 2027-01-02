@@ -99,6 +99,22 @@ class ProfileTests(unittest.TestCase):
         self.assertIn('db[uid]["profile_simple_view"]',view)
         self.assertNotIn("update_balance",view)
         self.assertNotIn("try_deduct",view)
+    def test_reviewed_animated_profile_icons(self):
+        mapping=next(n for n in TREE.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=="_PROFILE_REVIEWED_ICONS" for t in n.targets))
+        icons=ast.literal_eval(mapping.value)
+        self.assertEqual(set(icons),{"orders","referral","share","copy","settings","switch","back_ar","back_en"})
+        self.assertEqual(len(set(icons.values())),8)
+        ns={"_PROFILE_REVIEWED_ICONS":icons,"_is_service_animated":lambda eid:eid in icons.values()}
+        exec(compile(ast.Module(body=[FUNCS["_profile_icon_id"]],type_ignores=[]),"<profile>","exec"),ns)
+        for key,eid in icons.items():
+            self.assertEqual(ns["_profile_icon_id"](key),eid)
+            self.assertIsNone(ns["_profile_icon_id"](key,False))
+        ns["_is_service_animated"]=lambda eid:False
+        self.assertIsNone(ns["_profile_icon_id"]("settings"))
+        markup=ast.get_source_segment(SOURCE,FUNCS["_profile_markup"])
+        for key in ("orders","referral","share","copy","settings","switch","back_ar","back_en"):
+            self.assertIn('"'+key+'"',markup)
+        self.assertIn("animation_id=_profile_icon_id",markup)
     def test_banners(self):
         from PIL import Image
         for lang in ("ar","en"):

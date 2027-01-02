@@ -28223,34 +28223,50 @@ def bot_guide_callback_handler(call):
         )
     bot.send_message(chat_id, txt, reply_markup=mk, parse_mode="HTML")
 
-def _profile_markup(chat_id, lang, link, simple=False):
+_PROFILE_REVIEWED_ICONS = {
+    "orders": "6129468551062366032",    # Lumpre: parcel
+    "referral": "5449800250032143374",  # BirthdayCollection: gift
+    "share": "5253742260054409879",     # NewsEmoji: envelope
+    "copy": "5271604874419647061",      # NewsEmoji: chain link
+    "settings": "5341715473882955310",  # NewsEmoji: gear
+    "switch": "6161328919111800235",    # Lumpre: double chevrons
+    "back_ar": "5416117059207572332",   # NewsEmoji: right arrow
+    "back_en": "6161106628784427547",   # Lumpre: left arrow
+}
+
+
+def _profile_icon_id(key, animated=True):
+    eid = _PROFILE_REVIEWED_ICONS.get(key)
+    return eid if animated and _is_service_animated(eid) else None
+
+
+def _profile_markup(chat_id, lang, link, simple=False, animated=True):
     en = lang == "en"
     mk = InlineKeyboardMarkup(row_width=2)
-    gift_id = "5449800250032143374" if _is_service_animated("5449800250032143374") else None
-    envelope_id = "5253742260054409879" if _is_service_animated("5253742260054409879") else None
-    mk.row(mk_inline_btn("📦 Orders" if en else "📦 طلباتي", animation_id=_detail_ui_emoji_id("about"),
-                         style="primary", callback_data="my_orders_cb"),
-           mk_inline_btn("🎁 Refer & earn" if en else "🎁 ادعُ واكسب", animation_id=gift_id,
-                         style="success", callback_data="ref_menu"))
+    def button(label, key, **kwargs):
+        return mk_inline_btn(label, animation_id=_profile_icon_id(key, animated), **kwargs)
+    mk.row(button("📦 Orders" if en else "📦 طلباتي", "orders",
+                  style="primary", callback_data="my_orders_cb"),
+           button("🎁 Refer & earn" if en else "🎁 ادعُ واكسب", "referral",
+                  style="success", callback_data="ref_menu"))
     if link:
-        copy_label = "📋 Copy invite link" if en else "📋 نسخ رابط الدعوة"
+        copy_label = "🔗 Copy invite link" if en else "🔗 نسخ رابط الدعوة"
         try:
             from telebot.types import CopyTextButton
             if "copy_text" not in _INLINE_BTN_PARAMS:
                 raise TypeError("copy button not supported")
-            copy_button = mk_inline_btn(copy_label, style="primary", copy_text=CopyTextButton(text=link))
+            copy_button = button(copy_label, "copy", style="primary", copy_text=CopyTextButton(text=link))
         except (ImportError, TypeError):
-            copy_button = mk_inline_btn(copy_label, style="primary", callback_data="profile_copy_ref")
-        mk.row(mk_inline_btn("📤 Share referral link" if en else "📤 مشاركة رابط الدعوة",
-                             animation_id=envelope_id, style="primary", url=referral_share_url(link,lang)),
-               copy_button)
-    mk.row(mk_inline_btn("⚙️ Settings" if en else "⚙️ الإعدادات", style="primary", callback_data="profile_settings"))
-    mk.row(mk_inline_btn(("📄 Switch to rich look" if en else "📄 التبديل للشكل المتطور") if simple else
-                         ("📄 Switch to simple look" if en else "📄 التبديل للشكل البسيط"),
-                         style="primary", callback_data="profile_view:rich" if simple else "profile_view:simple"))
-    mk.row(mk_inline_btn("⬅️ Back" if en else "⬅️ رجوع", style="danger", callback_data="back_welcome"))
+            copy_button = button(copy_label, "copy", style="primary", callback_data="profile_copy_ref")
+        mk.row(button("✉️ Share referral link" if en else "✉️ مشاركة رابط الدعوة", "share",
+                      style="primary", url=referral_share_url(link,lang)), copy_button)
+    mk.row(button("⚙️ Settings" if en else "⚙️ الإعدادات", "settings", style="primary", callback_data="profile_settings"))
+    mk.row(button(("🔄 Switch to rich look" if en else "🔄 التبديل للشكل المتطور") if simple else
+                  ("🔄 Switch to simple look" if en else "🔄 التبديل للشكل البسيط"), "switch",
+                  style="primary", callback_data="profile_view:rich" if simple else "profile_view:simple"))
+    mk.row(button("⬅️ Back" if en else "➡️ رجوع", "back_en" if en else "back_ar",
+                  style="danger", callback_data="back_welcome"))
     return mk
-
 
 @bot.callback_query_handler(func=lambda call: call.data in ("profile_view:rich", "profile_view:simple"))
 def handle_profile_view(call):
@@ -28425,9 +28441,14 @@ def basic_buttons(message):
             if send_native_profile(BOT_TOKEN, message.chat.id, values=profile_values, lang=lang,
                                    markup=markup, banner_path=path):
                 return
-            # Explicit unsupported rich format permits one compatibility attempt without the photo/custom emoji.
+            # An explicit rejection permits a compatibility attempt with the same banner,
+            # preserving ordinary Unicode symbols instead of removing all button icons.
+            markup = _profile_markup(message.chat.id, lang, ref_link_val, simple, animated=False)
             if send_native_profile(BOT_TOKEN, message.chat.id, values=profile_values, lang=lang,
-                                   markup=_strip_markup_custom_emojis(markup), banner_path=None):
+                                   markup=markup, banner_path=path):
+                return
+            if send_native_profile(BOT_TOKEN, message.chat.id, values=profile_values, lang=lang,
+                                   markup=markup, banner_path=None):
                 return
         bot.send_message(message.chat.id, text, reply_markup=markup, parse_mode="HTML")
 
