@@ -2068,6 +2068,11 @@ function closeCheckoutModal() {
 
 function selectPayMethod(m) {
   SELECTED_PAY_METHOD = m;
+  const loyaltyOption = document.getElementById('useLoyaltyChk');
+  if (loyaltyOption) {
+    loyaltyOption.disabled = m !== 'wallet';
+    if (loyaltyOption.disabled) loyaltyOption.checked = false;
+  }
   ['Paymob', 'Wallet', 'Vodafone', 'Instapay'].forEach(k => {
     const el = document.getElementById('payOpt' + k);
     if (el) el.classList.toggle('active', k.toLowerCase() === m);

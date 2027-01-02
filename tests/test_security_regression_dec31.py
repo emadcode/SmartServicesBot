@@ -271,5 +271,158 @@ class PaymobTests(unittest.TestCase):
         self.assertEqual(wins.count(True),1)
 
 
+
+class Jan2AuthorizationTests(unittest.TestCase):
+    def owner_scope(self):
+        scope = dict(ADMIN_ID=11, ADMIN_ALERT_CHAT_ID=-100111, bot=Mock())
+        isolated("_is_owner_telegram_action", scope)
+        return scope
+
+    def test_owner_identity_required_even_in_allowed_alert_group(self):
+        scope = self.owner_scope()
+        check = scope["_is_owner_telegram_action"]
+        self.assertTrue(check(call("x")))
+        self.assertTrue(check(call("x",chat=-100111,chat_type="supergroup"),allow_alert_group=True))
+        self.assertFalse(check(call("x",user=22,chat=-100111,chat_type="supergroup"),allow_alert_group=True))
+        self.assertFalse(check(call("x",chat=-100222,chat_type="supergroup"),allow_alert_group=True))
+        self.assertFalse(check(call("x",chat=-100111,chat_type="supergroup")))
+        self.assertFalse(check(call("x",user=22,chat=11)))
+        self.assertFalse(check(SimpleNamespace(message=SimpleNamespace(chat=SimpleNamespace(id=11,type="private")))))
+
+    def test_actual_admin_handlers_reject_group_member_before_mutation(self):
+        for name,data in (
+            ("handle_admin_edit_deposit_amount","admin_edit_dep_test"),
+            ("handle_admin_receipt_decision","admin_approve_test"),
+            ("handle_payment_approval_rejection","pay_aprv_test"),
+            ("handle_web_order_admin_decision","webord_aprv_test"),
+        ):
+            scope=self.owner_scope()
+            scope.update(DB_LOCK=threading.RLock(),_atomic_claim_payment_tx=Mock(),save_web_order=Mock(),_set_next_step_only=Mock())
+            isolated(name,scope)(call(data,user=22,chat=-100111,chat_type="supergroup"))
+            for name2 in ("_atomic_claim_payment_tx","save_web_order","_set_next_step_only"):
+                scope[name2].assert_not_called()
+    
+    def test_actual_admin_amount_entry_private_only(self):
+        scope=self.owner_scope()
+        scope.update(_atomic_claim_payment_tx=Mock(),save_json_file=Mock())
+        fn=isolated("_process_admin_edit_deposit_amount",scope)
+        for actor,chat,typ in ((22,-100111,"supergroup"),(11,-100111,"supergroup"),(22,11,"private")):
+            fn(SimpleNamespace(from_user=SimpleNamespace(id=actor),chat=SimpleNamespace(id=chat,type=typ),text="100"),"fixture")
+        scope["_atomic_claim_payment_tx"].assert_not_called()
+        scope["save_json_file"].assert_not_called()
+
+    def test_old_order_button_cannot_change_terminal_order(self):
+        scope=self.owner_scope()
+        order={"status":"completed","payment_method":"instapay"}
+        scope.update(DB_LOCK=threading.RLock(),WEB_ORDERS={"test":order},save_web_order=Mock())
+        isolated("handle_web_order_admin_decision",scope)(call("webord_rej_test"))
+        self.assertEqual(order["status"],"completed")
+        scope["save_web_order"].assert_not_called()
+
+    def test_loyalty_points_consumed_once_under_concurrency(self):
+        import concurrent.futures
+        db={"11":{"balance":100.0,"loyalty_points":10}}
+        save=Mock()
+        scope=dict(finite_cent_amount=finite_cent_amount,DB_LOCK=threading.RLock(),
+                   load_db=lambda:db,save_db=save,_record_wallet_tx=Mock(),time=time)
+        debit=isolated("try_deduct",scope)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+            results=list(pool.map(lambda _:debit("11",5,loyalty_points=10),range(20)))
+        self.assertEqual(results.count(True),1)
+        self.assertEqual(db["11"]["balance"],95)
+        self.assertEqual(db["11"]["loyalty_points"],0)
+        save.assert_called_once()
+
+    def test_banned_account_and_invalid_points_never_debit(self):
+        db={"11":{"balance":100.0,"banned":True,"loyalty_points":10}}
+        save=Mock()
+        scope=dict(finite_cent_amount=finite_cent_amount,DB_LOCK=threading.RLock(),
+                   load_db=lambda:db,save_db=save,_record_wallet_tx=Mock(),time=time)
+        debit=isolated("try_deduct",scope)
+        self.assertFalse(debit("11",5))
+        db["11"]["banned"]=False
+        for points in (-1,True,1.5,11):
+            self.assertFalse(debit("11",5,loyalty_points=points))
+        self.assertEqual(db["11"]["balance"],100)
+        save.assert_not_called()
+        self.assertTrue(debit("11",5))
+        self.assertEqual(db["11"]["balance"],95)
+
+    def test_actual_reseller_credential_only_in_header(self):
+        scope=dict(request=SimpleNamespace(headers={},args={"api_key":"fixture-key"},path="/api/reseller/v1/balance"),
+                   DB_LOCK=threading.RLock(),RESELLERS={"11":{"active":True,"api_key":"fixture-key","user_id":"11"}},
+                   hmac=hmac,_record_sec_auth_failure=Mock(),_get_client_ip=lambda:"fixture")
+        fn=isolated("_authenticate_reseller_request",scope)
+        self.assertIsNone(fn())
+        for headers in ({"X-API-Key":"fixture-key"},{"Authorization":"Bearer fixture-key"}):
+            scope["request"].headers=headers
+            self.assertEqual(fn()["user_id"],"11")
+        scope["request"].headers={"X-API-Key":"é"}
+        self.assertIsNone(fn())
+        scope["request"].headers={"Authorization":"fixture-key"}
+        self.assertIsNone(fn())
+
+    def test_reseller_key_actions_and_purchase_reject_group_context(self):
+        scope=dict(private_telegram_actor=private_telegram_actor,bot=Mock(),get_or_create_reseller=Mock(),
+                   show_reseller_docs_panel=Mock(),execute_mgstore_order=Mock())
+        for name in ("handle_reseller_api_cb","handle_regen_api_key","process_purchase"):
+            isolated(name,scope)(call("buy_test",user=22,chat=-100111,chat_type="supergroup"))
+        isolated("handle_reseller_api_cmd",scope)(SimpleNamespace(from_user=SimpleNamespace(id=22),chat=SimpleNamespace(id=-100111,type="supergroup")))
+        for name in ("get_or_create_reseller","show_reseller_docs_panel","execute_mgstore_order"):
+            scope[name].assert_not_called()
+
+    def test_invalid_checkout_and_coupon_inputs_fail_before_side_effects(self):
+        req=SimpleNamespace(method="POST",get_json=Mock(),headers={})
+        scope=dict(request=req,jsonify=lambda x:x,_check_public_rate_limit=lambda *a,**k:True,
+                   _get_client_ip=lambda:"fixture",finite_cent_amount=finite_cent_amount)
+        checkout=isolated("public_checkout_api",scope)
+        for data in ([],{"payment_method":"paypal","items":[{"id":"1"}]},
+                     {"payment_method":"binance","items":[{"id":"1"}]},
+                     {"payment_method":"unknown","items":[{"id":"1"}]},
+                     {"payment_method":"wallet","items":[3]},
+                     {"payment_method":"wallet","items":[{}]*51}):
+            req.get_json.return_value=data
+            self.assertEqual(checkout()[1],400)
+        coupon=isolated("public_coupon_api",scope)
+        for data in ({"code":"test","amount":"nan"},{"code":"test","amount":"inf"},
+                     {"code":"test","amount":-1}, {"code":"test","amount":"bad"}):
+            req.get_json.return_value=data
+            self.assertEqual(coupon()[1],400)
+
+
+
+class ChannelOfferTests(unittest.TestCase):
+    def scope(self):
+        bot=Mock()
+        scope=dict(bot=bot,re=re,safe_html=lambda x:x,_service_icon_identity=lambda *a:"chatgpt",
+                   _service_visual_fallback=lambda _:"🤖",
+                   _strip_tg_emoji_tags=lambda s:re.sub(r'<tg-emoji[^>]*>(.*?)</tg-emoji>',r'\1',s),
+                   _is_channel_chat=lambda _:True,_strip_leading_btn_emoji=lambda s:s,
+                   InlineKeyboardButton=Mock(),InlineKeyboardMarkup=Mock(),logger=Mock())
+        isolated("_channel_offer_fallback",scope)
+        isolated("_confirm_channel_offer_emoji",scope)
+        return scope
+
+    def test_channel_keeps_accepted_service_emoji(self):
+        scope=self.scope()
+        sent=SimpleNamespace(chat=SimpleNamespace(type="channel"),message_id=1,caption="offer",
+            caption_entities=[SimpleNamespace(type="custom_emoji",custom_emoji_id="12345678901")])
+        scope["_confirm_channel_offer_emoji"](-1001,sent,'<tg-emoji emoji-id="12345678901">😁</tg-emoji> ChatGPT',
+                            "HTML","Buy","https://t.me/fixture","1","ChatGPT","12345678901")
+        scope["bot"].edit_message_caption.assert_not_called()
+        scope["bot"].send_photo.assert_not_called()
+
+    def test_channel_stripped_service_emoji_fallback_edits_same_message(self):
+        scope=self.scope()
+        sent=SimpleNamespace(chat=SimpleNamespace(type="channel"),message_id=123,caption="😁 ChatGPT",caption_entities=[])
+        scope["_confirm_channel_offer_emoji"](-1001,sent,'<tg-emoji emoji-id="12345678901">😁</tg-emoji> ChatGPT',
+                            "HTML","Buy","https://t.me/fixture","1","ChatGPT","12345678901")
+        params=scope["bot"].edit_message_caption.call_args.kwargs
+        self.assertEqual(params["message_id"],123)
+        self.assertEqual(params["caption"],"🤖 ChatGPT")
+        scope["bot"].send_message.assert_not_called()
+        scope["bot"].send_photo.assert_not_called()
+
+
 if __name__=="__main__":
     unittest.main()
