@@ -28244,15 +28244,10 @@ def _profile_markup(chat_id, lang, link, simple=False):
         mk.row(mk_inline_btn("📤 Share referral link" if en else "📤 مشاركة رابط الدعوة",
                              animation_id=envelope_id, style="primary", url=referral_share_url(link,lang)),
                copy_button)
-    mk.row(mk_inline_btn("💳 Top up wallet" if en else "💳 شحن المحفظة", "menu_topup", style="success", callback_data="start_recharge"))
     mk.row(mk_inline_btn("⚙️ Settings" if en else "⚙️ الإعدادات", style="primary", callback_data="profile_settings"))
     mk.row(mk_inline_btn(("📄 Switch to rich look" if en else "📄 التبديل للشكل المتطور") if simple else
                          ("📄 Switch to simple look" if en else "📄 التبديل للشكل البسيط"),
                          style="primary", callback_data="profile_view:rich" if simple else "profile_view:simple"))
-    support_user = ADMIN_USERNAME.strip().lstrip("@")
-    if support_user:
-        mk.row(mk_inline_btn("💬 Support" if en else "💬 الدعم (تأخر الرصيد)", "menu_support",
-                             style="primary", url=f"https://t.me/{support_user}"))
     mk.row(mk_inline_btn("⬅️ Back" if en else "⬅️ رجوع", style="danger", callback_data="back_welcome"))
     return mk
 
@@ -28299,6 +28294,11 @@ def handle_profile_settings(call):
                          style="primary", callback_data="toggle_lang"))
     mk.row(mk_inline_btn(("💵 Currency: " if en else "💵 العملة: ") + str(curr),
                          style="primary", callback_data="toggle_currency"))
+    mk.row(mk_inline_btn("💳 Top up wallet" if en else "💳 شحن المحفظة", "menu_topup", style="success", callback_data="start_recharge"))
+    support_user = ADMIN_USERNAME.strip().lstrip("@")
+    if support_user:
+        mk.row(mk_inline_btn("💬 Support" if en else "💬 الدعم (تأخر الرصيد)", "menu_support",
+                             style="primary", url=f"https://t.me/{support_user}"))
     mk.row(mk_inline_btn("⬅️ Back to profile" if en else "⬅️ العودة للحساب", style="danger", callback_data="my_account_cb"))
     bot.send_message(cid, "⚙️ Profile settings" if en else "⚙️ إعدادات الحساب", reply_markup=mk)
 

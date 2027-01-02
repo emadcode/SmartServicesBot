@@ -31,10 +31,10 @@ class ProfileTests(unittest.TestCase):
             photo,heading,table,footer=rich["blocks"]
             self.assertEqual(photo["photo"]["media"],"attach://profile_banner")
             self.assertTrue(table["is_bordered"])
-            self.assertEqual(len(table["cells"]),10)
+            self.assertEqual(len(table["cells"]),9)
             entries=[r[1]["text"] for r in table["cells"]]
-            self.assertEqual(entries[7]["text"],"7 EGP")
-            self.assertEqual(entries[9]["text"],self.values["referral_link"])
+            self.assertEqual(entries[6]["text"],"7 EGP")
+            self.assertEqual(entries[8]["text"],self.values["referral_link"])
             self.assertEqual(entries[2],"🌱 Starter")
             self.assertEqual(footer["text"]["type"],"italic")
     def test_no_data_in_banner_or_other_account(self):
@@ -83,8 +83,16 @@ class ProfileTests(unittest.TestCase):
             s=ast.get_source_segment(SOURCE,FUNCS[name])
             self.assertIn("private_telegram_actor(call)",s)
         mk=ast.get_source_segment(SOURCE,FUNCS["_profile_markup"])
-        for cb in ("my_orders_cb","ref_menu","start_recharge","profile_settings","profile_view:rich","profile_view:simple","back_welcome"):
+        for cb in ("my_orders_cb","ref_menu","profile_settings","profile_view:rich","profile_view:simple","back_welcome"):
             self.assertIn(cb,mk)
+        self.assertNotIn("start_recharge",mk)
+        self.assertNotIn("menu_support",mk)
+        settings=ast.get_source_segment(SOURCE,FUNCS["handle_profile_settings"])
+        self.assertIn("start_recharge",settings)
+        self.assertIn("menu_support",settings)
+        self.assertLess(mk.index("my_orders_cb"),mk.index("profile_settings"))
+        self.assertLess(mk.index("profile_settings"),mk.index("profile_view:rich"))
+        self.assertLess(mk.index("profile_view:simple"),mk.index("back_welcome"))
         self.assertIn("CopyTextButton",mk)
         self.assertIn("referral_share_url",mk)
         view=ast.get_source_segment(SOURCE,FUNCS["handle_profile_view"])
