@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import unittest
 
 from service_merchandising import completed_sales_counts
+from smart_core.service_details import build_details, stock_limit
 
 
 class SoldQuantitiesTests(unittest.TestCase):
@@ -72,10 +73,10 @@ class Markup:
 class ProductCardTests(unittest.TestCase):
     def test_real_card_uses_local_units_in_both_languages_and_updates(self):
         # Execute the actual production card function without starting Telegram
-        # or contacting providers. Capture only the generated HTML message.
+        # or contacting providers. Capture the actual native rich-message table.
         source = ast.parse(Path("bot.py").read_text(encoding="utf-8"))
         nodes = [n for n in source.body if isinstance(n, ast.FunctionDef)
-                 and n.name in {"_store_sales", "send_service_promo_view"}]
+                 and n.name in {"_store_sales", "send_service_promo_view", "_service_detail_kind"}]
         sales = {"x": [{"order_id": f"o{i}", "status": "completed", "service_id": "26"}
                        for i in range(30)]}
         messages = []
@@ -102,21 +103,32 @@ class ProductCardTests(unittest.TestCase):
             _effect_kwargs_for=lambda *a: {}, SERVICE_OVERRIDES={}, POSTERS_DIR="/not-used",
             generate_service_poster_bytes=lambda *a, **k: None,
             get_service_logo_url=lambda _: None,
+            stock_limit=stock_limit, build_details=build_details, BOT_TOKEN="test",
+            _detail_ui_emoji_id=lambda _: None,
+            _detail_markup=lambda *a, **k: Markup(),
+            send_native_details=lambda token, chat, rich, mk, **kw: (messages.append(rich) or "accepted"),
             bot=SimpleNamespace(send_message=lambda chat, msg, **kw: messages.append(msg)),
         )
         exec(compile(ast.Module(body=nodes, type_ignores=[]), "bot.py", "exec"), scope)
         service = {"id": "26", "name": "ChatGPT Plus", "stock": 1, "sold": 12,
                    "sales": 999, "sold_count": 999}
+        def sold_value(label):
+            table = next(b for b in messages[-1]["blocks"] if b["type"] == "table")
+            for label_cell, value_cell in table["cells"]:
+                text = label_cell["text"]
+                if text == label or (isinstance(text, list) and text[-1] == label):
+                    return value_cell["text"]
+            self.fail(f"Missing sales row: {label}")
         for lang, label in (("ar", "تم بيع"), ("en", "Sold")):
             scope["lang"] = lang
             scope["send_service_promo_view"](1, service)
-            self.assertIn(f"{label}: <code>30</code>", messages[-1])
+            self.assertEqual(sold_value(label), "30")
         sales["x"].append({"order_id": "new", "status": "completed",
                            "service_id": "26", "quantity": 3})
         scope["send_service_promo_view"](1, service)
-        self.assertIn("Sold: <code>33</code>", messages[-1])
+        self.assertEqual(sold_value("Sold"), "33")
         scope["send_service_promo_view"](1, {"id": "new_product", "stock": 4, "sold": 999})
-        self.assertIn("Sold: <code>0</code>", messages[-1])
+        self.assertEqual(sold_value("Sold"), "0")
 
 
 if __name__ == "__main__":
