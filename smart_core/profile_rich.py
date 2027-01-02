@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.parse import quote, urlencode
 
 import requests
+from smart_core.referral_links import referral_link, referral_url_owner
 
 LOG = logging.getLogger("SmartServicesBot")
 TOKEN_RE = re.compile(r"^[0-9]+:[A-Za-z0-9_-]+$")
@@ -34,14 +35,6 @@ def member_since(user, format_time=None):
         except (ValueError, TypeError, OverflowError, OSError):
             pass
     return ""
-
-
-def referral_link(bot_name, user_id):
-    name = str(bot_name or "").strip().lstrip("@")
-    uid = str(user_id)
-    if not re.fullmatch(r"[A-Za-z0-9_]{5,32}", name) or not uid.isdigit() or int(uid) <= 0:
-        return ""
-    return f"https://t.me/{name}?start=ref_{uid}"
 
 
 def referral_share_url(link, lang):
@@ -72,8 +65,7 @@ def build_profile_message(*, lang, values, photo_media=None):
         # Give the link a short display label so its URL cannot determine the
         # width of the entire table. The copy/share buttons still use the full link.
         if key == "referral_link":
-            match = re.fullmatch(r"https://t\.me/([A-Za-z0-9_]{5,32})\?start=ref_([0-9]+)", value)
-            if match and match.group(2) == str(values.get("user_id", "")):
+            if referral_url_owner(value) and referral_url_owner(value) == str(values.get("user_id", "")):
                 val = {"type": "url", "text": "عرض الرابط" if ar else "View link", "url": value}
             else:
                 val = "—"
