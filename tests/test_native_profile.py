@@ -31,12 +31,27 @@ class ProfileTests(unittest.TestCase):
             photo,heading,table,footer=rich["blocks"]
             self.assertEqual(photo["photo"]["media"],"attach://profile_banner")
             self.assertTrue(table["is_bordered"])
+            self.assertTrue(table["is_compact"])
             self.assertEqual(len(table["cells"]),9)
             entries=[r[1]["text"] for r in table["cells"]]
             self.assertEqual(entries[6]["text"],"7 EGP")
-            self.assertEqual(entries[8]["text"],self.values["referral_link"])
+            self.assertEqual(entries[8]["url"],self.values["referral_link"])
+            self.assertEqual(entries[8]["type"],"url")
+            self.assertLess(len(entries[8]["text"]),18)
+            self.assertEqual(footer["type"],"footer")
             self.assertEqual(entries[2],"🌱 Starter")
             self.assertEqual(footer["text"]["type"],"italic")
+    def test_compact_link_matches_owner_and_zero_is_preserved(self):
+        for suspect in ("https://example.com/ref_123","https://t.me/TheSmartServices_bot?start=ref_999",""):
+            rich=build_profile_message(lang="ar",values={**self.values,"referral_link":suspect,"accepted_referrals":0})
+            table=rich["blocks"][1]
+            self.assertEqual(table["cells"][8][1]["text"],"—")
+            self.assertEqual(table["cells"][5][1]["text"]["text"],"0")
+        for lang in ("ar","en"):
+            rich=build_profile_message(lang=lang,values=self.values)
+            table=rich["blocks"][1]
+            self.assertTrue(all(len(row[0]["text"])<=12 for row in table["cells"]))
+            self.assertEqual(table["cells"][0][1]["text"]["text"],self.values["username"])
     def test_no_data_in_banner_or_other_account(self):
         a=build_profile_message(lang="ar",values={**self.values,"username":"<b>literal</b>"})
         self.assertEqual(a["blocks"][1]["cells"][0][1]["text"]["text"],"<b>literal</b>")

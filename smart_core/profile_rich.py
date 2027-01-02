@@ -55,21 +55,31 @@ def build_profile_message(*, lang, values, photo_media=None):
     ar = lang != "en"
     # Only values already computed from the current private user's record.
     fields = [
-        ("username", "اسم المستخدم", "Username"),
-        ("user_id", "رقم المعرف", "User ID"),
+        ("username", "المستخدم", "Username"),
+        ("user_id", "المعرّف", "User ID"),
         ("membership_level", "العضوية", "Membership"),
         ("balance", "الرصيد", "Balance"),
-        ("total_spent", "إجمالي المشتريات", "Total spent"),
-        ("accepted_referrals", "الدعوات المكتملة", "Friends invited"),
-        ("referral_earnings", "أرباح الدعوات", "Referral earnings"),
+        ("total_spent", "المشتريات", "Total spent"),
+        ("accepted_referrals", "دعوات ناجحة", "Referrals"),
+        ("referral_earnings", "المكافآت", "Rewards"),
         ("registered_at", "عضو منذ", "Member since"),
         ("referral_link", "رابط الدعوة", "Invite link"),
     ]
     cells = []
     for key, ar_label, en_label in fields:
-        value = str(values.get(key) or "—")
-        # No HTML interpolation, auto-detection, remote content or code execution.
-        val = value if key == "membership_level" else {"type": "code", "text": value}
+        raw = values.get(key)
+        value = "—" if raw is None or raw == "" else str(raw)
+        # Give the link a short display label so its URL cannot determine the
+        # width of the entire table. The copy/share buttons still use the full link.
+        if key == "referral_link":
+            match = re.fullmatch(r"https://t\.me/([A-Za-z0-9_]{5,32})\?start=ref_([0-9]+)", value)
+            if match and match.group(2) == str(values.get("user_id", "")):
+                val = {"type": "url", "text": "عرض الرابط" if ar else "View link", "url": value}
+            else:
+                val = "—"
+        else:
+            # Keep all other real values copyable without truncation.
+            val = value if key == "membership_level" else {"type": "code", "text": value}
         cells.append([
             {"text": ar_label if ar else en_label, "is_header": True, "align": "center"},
             {"text": val, "align": "right" if ar else "left"},
@@ -78,10 +88,10 @@ def build_profile_message(*, lang, values, photo_media=None):
     if photo_media:
         blocks.append({"type": "photo", "photo": {"type": "photo", "media": photo_media}})
     blocks.extend([
-        {"type": "heading", "size": 2, "text": "حسابك الشخصي" if ar else "Your profile"},
-        {"type": "table", "is_bordered": True, "cells": cells},
-        {"type": "paragraph", "text": {"type": "italic", "text":
-            "اضغط على أي قيمة لنسخها." if ar else "Tap any value to copy it."}},
+        {"type": "heading", "size": 3, "text": "حسابك الشخصي" if ar else "Your profile"},
+        {"type": "table", "is_bordered": True, "is_compact": True, "cells": cells},
+        {"type": "footer", "text": {"type": "italic", "text":
+            "اضغط للنسخ • انسخ الدعوة من الزر." if ar else "Tap to copy • Copy invite below."}},
     ])
     return {"blocks": blocks, "is_rtl": ar, "skip_entity_detection": True}
 
