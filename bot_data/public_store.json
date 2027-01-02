@@ -1309,6 +1309,42 @@
             "description": "كوبون رسمي فردي لتفعيل Canva Business على حسابك لمدة 3 أشهر.\nيلزم استخدام بطاقة دفع للتفعيل. لا يوجد ضمان بعد التفعيل.",
             "reviews_count": 0,
             "rating_avg": 0.0
+        },
+        {
+            "id": "140",
+            "name": "Lovable Pro 3m NW",
+            "category": "Digital",
+            "cat_label": "💻 البرمجة وأدوات المطورين",
+            "price_egp": 1169.06,
+            "price_usd": 20.69,
+            "old_price_egp": 1578,
+            "stock": 9,
+            "sold_count": 0,
+            "delivery_type": "⚡ تسليم تلقائي فوري",
+            "duration": "3 أشهر",
+            "warranty": "بدون ضمان (حسب وصف الخدمة)",
+            "is_offer": false,
+            "logo_url": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/main/docs/logos/lovable.png",
+            "banner_img": "https://raw.githubusercontent.com/emadcode/SmartServicesBot/bot-data/bot_data/posters/140.jpg?p=1169.06&v=1798892075",
+            "video_url": "",
+            "video_provider": "",
+            "video_thumbnail": "",
+            "video_title": "",
+            "video_verified": false,
+            "video_status": "coming_soon",
+            "video_show_card": true,
+            "video_show_details": true,
+            "gallery_images": [],
+            "image_alt": "Lovable Pro 3m NW",
+            "feature_badge": "⚠️ حسب الوصف",
+            "features": [
+                "⚡ تسليم تلقائي فوري",
+                "⚠️ حسب الوصف",
+                "💎 تفعيل ومطابقة فورية عبر البوت"
+            ],
+            "description": "⁇ مدة الخدمة: ٣ أشهر\nCredit: 100 per Month\nعلى حسابك\nقانون كوبون الرسمي\nلا يوجد ضمان بعد التفعيل\nأريد بطاقة لتفعيلها\n⁇ Duration 3 Months",
+            "reviews_count": 0,
+            "rating_avg": 0.0
         }
     ],
     "news": [
