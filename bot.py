@@ -8361,6 +8361,20 @@ def _confirm_channel_offer_emoji(cid, sent, caption, parse_mode, btn_text, btn_u
         logger.warning("Channel offer emoji fallback could not be updated: %s", type(exc).__name__)
 
 
+def _detail_ui_emoji_id(key):
+    # Never infer a logo from its alternative Unicode character or reuse a
+    # mismatched generic fallback (for example a rocket for a price label).
+    reviewed = {"stock": "5231200819986047254", "stats": "5231200819986047254",
+                "shield": "5352888345972187597", "done": "5325536405093384220"}
+    candidates = [(CUSTOM_EMOJIS or {}).get(key), reviewed.get(key)]
+    return next((str(eid) for eid in candidates if _is_service_animated(eid)), None)
+
+
+def _detail_ui_tag(key, fallback):
+    eid = _detail_ui_emoji_id(key)
+    return f'<tg-emoji emoji-id="{eid}">{safe_html(fallback)}</tg-emoji>' if eid else fallback
+
+
 def _send_owner_stock_notice(service):
     sid = str(service.get("id") or service.get("product_id"))
     name = _sanitize_provider_text(service.get("name") or "خدمة")
@@ -8369,7 +8383,7 @@ def _send_owner_stock_notice(service):
     tag = _service_tag(icon) or safe_html(fallback)
     amount = format_price(calculate_service_price(service), "EGP")
     caption = stock_notice(name[:180], tag, f"{service.get('stock')} قطعة", amount,
-                           heading_icon=tg_emoji("plus", "➕"), stock_icon=tg_emoji("stats", "📊"), price_icon=tg_emoji("diamond", "💰"))
+                           heading_icon=_detail_ui_tag("plus", "➕"), stock_icon=_detail_ui_tag("stats", "📊"), price_icon=_detail_ui_tag("price", "💰"))
     mk = InlineKeyboardMarkup(row_width=1).add(mk_inline_btn(
         "🛒 اشتري الآن", animation_id=icon, style="success", callback_data=f"srv_{sid}"))
     bot.send_message(int(ADMIN_ID), caption, parse_mode="HTML", reply_markup=mk)
@@ -8472,7 +8486,7 @@ def admin_api_promo_card():
         service_symbol = _service_visual_fallback(_service_icon_identity(sid, service_name))
         icon_markup = _service_tag(service_icon) or safe_html(service_symbol)
         caption = stock_notice(service_name[:180], icon_markup, f"{stock_number} قطعة", _fmt_p(price_egp),
-                               heading_icon=tg_emoji("plus", "➕"), stock_icon=tg_emoji("stats", "📊"), price_icon=tg_emoji("diamond", "💰"))
+                               heading_icon=_detail_ui_tag("plus", "➕"), stock_icon=_detail_ui_tag("stats", "📊"), price_icon=_detail_ui_tag("price", "💰"))
         offer_tag = icon_markup
     elif card_type == 'price_increase':
         lines = [
@@ -29622,8 +29636,8 @@ def send_service_promo_view(chat_id, selected, delete_msg_id=None, *, quantity=1
         "السعر", "المخزون", "المدة", "الضمان", "النوع", "التسليم", "تم بيع"]
     values = [price_disp, stock_disp, duration, warranty, _service_detail_kind(selected, lang), delivery, sold]
     rows = list(zip(labels, values))
-    row_icons = dict(zip(labels, [(_resolve_custom_emoji_id(k), e) for k,e in (
-        ("diamond","💰"), ("stock","📊"), ("clock","⏳"), ("shield","🛡️"), ("key","🔑"), ("done","✅"), ("stats","📈"))]))
+    row_icons = dict(zip(labels, [(_detail_ui_emoji_id(k), e) for k,e in (
+        ("price","💰"), ("stock","📊"), ("clock","⏳"), ("shield","🛡️"), ("key","🔑"), ("done","✅"), ("stats","📈"))]))
     detail = _format_customer_service_description(selected, lang=lang)
     if sid in ACTIVE_OFFERS:
         detail = ("Limited-time offer!\n" if en else "عرض خاص لفترة محدودة!\n") + detail
