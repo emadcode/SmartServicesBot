@@ -107,6 +107,7 @@ class DetailsTests(unittest.TestCase):
         namespace=dict(InlineKeyboardMarkup=Markup,InlineKeyboardButton=button,mk_inline_btn=button,
             _service_visual_fallback=lambda _: "🤖",_service_icon_identity=lambda *a: "chatgpt",
             stock_limit=stock_limit,service_token=service_token,_service_availability=lambda s: s["availability"],
+            _detail_ui_emoji_id=lambda key: "123456789012345",
             _build_store_web_link=lambda **kw:"https://smartservicesbot.pages.dev"+kw["path"],
             ADMIN_USERNAME="owner",urllib=__import__("urllib.parse"))
         node=FUNCS["_detail_markup"]
@@ -123,6 +124,28 @@ class DetailsTests(unittest.TestCase):
         oos=f(123,s,"ar","12345678901",1)
         self.assertEqual(oos.rows[0][0]["callback_data"],"notify_stock_abc_1")
         self.assertFalse(any(b.get("callback_data","").startswith("buy_") for row in oos.rows for b in row))
+    def test_reviewed_animated_ui_assets(self):
+        assignment=next(n for n in TREE.body if isinstance(n,ast.Assign) and any(
+            isinstance(t,ast.Name) and t.id=="_DETAIL_REVIEWED_UI_ICONS" for t in n.targets))
+        mapping=ast.literal_eval(assignment.value)
+        self.assertEqual(len(mapping),14)
+        self.assertEqual(mapping["price"],"5224257782013769471")
+        self.assertEqual(mapping["stock"],"5877695304723078888")
+        self.assertEqual(mapping["shield"],"5877480625077756974")
+        self.assertNotEqual(mapping["price"],mapping["stock_price"])
+        ns={"_DETAIL_REVIEWED_UI_ICONS":mapping,"_is_service_animated":lambda eid: eid==mapping["price"]}
+        exec(compile(ast.Module(body=[FUNCS["_detail_ui_emoji_id"]],type_ignores=[]),"<test>","exec"),ns)
+        self.assertEqual(ns["_detail_ui_emoji_id"]("price"),mapping["price"])
+        self.assertIsNone(ns["_detail_ui_emoji_id"]("shield"))
+        self.assertIsNone(ns["_detail_ui_emoji_id"]("unknown"))
+        for pack in ("BirthdayCollection","NewsEmoji","atlas_store_2_by_Atlas_Storebot"):
+            self.assertIn(f'"{pack}"',SOURCE)
+        native=build_details(**self.profile,about_icon=mapping["about"],footer_icon=mapping["rocket"])
+        self.assertEqual(native["blocks"][2]["summary"][0]["custom_emoji_id"],mapping["about"])
+        self.assertEqual(native["blocks"][3]["text"][0]["custom_emoji_id"],mapping["rocket"])
+        fallback=build_details(**self.profile,about_icon=mapping["about"],footer_icon=mapping["rocket"],use_custom=False)
+        self.assertEqual(fallback["blocks"][2]["summary"][0],"📦")
+        self.assertEqual(fallback["blocks"][3]["text"][0],"🚀")
     def test_web_quantity_preselection(self):
         page=(ROOT/"docs/index.html").read_text()
         self.assertIn("detailQtyParams.get('qty_product') === String(s.id)",page)

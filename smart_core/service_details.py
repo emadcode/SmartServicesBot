@@ -41,7 +41,7 @@ def custom_emoji(emoji_id, fallback):
     return str(fallback)
 
 
-def build_details(*, lang, title, icon, alternative, rows, description, footer, use_custom=True, row_icons=None):
+def build_details(*, lang, title, icon, alternative, rows, description, footer, use_custom=True, row_icons=None, about_icon=None, footer_icon=None):
     ar = lang != "en"
     heading = [custom_emoji(icon if use_custom else None, alternative), " ", str(title)]
     row_icons = row_icons or {}
@@ -54,9 +54,10 @@ def build_details(*, lang, title, icon, alternative, rows, description, footer, 
     blocks = [
         {"type": "heading", "size": 2, "text": heading},
         {"type": "table", "is_bordered": True, "cells": cells},
-        {"type": "details", "summary": "📦 عن هذا المنتج" if ar else "📦 About this product",
+        {"type": "details", "summary": [custom_emoji(about_icon if use_custom else None, "📦"), " ",
+                       {"type": "bold", "text": "عن هذا المنتج" if ar else "About this product"}],
          "blocks": [{"type": "paragraph", "text": str(description or ("لا يوجد وصف" if ar else "No description available"))}]},
-        {"type": "paragraph", "text": str(footer)},
+        {"type": "paragraph", "text": [custom_emoji(footer_icon if use_custom else None, "🚀"), " ", str(footer)]},
     ]
     return {"is_rtl": ar, "skip_entity_detection": True, "blocks": blocks}
 
