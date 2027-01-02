@@ -27,6 +27,7 @@ from smart_core.access_security import (SlidingRateLimit, client_ip, staff_route
 from smart_core import provider_catalog
 from smart_core.welcome_rich import send_native_welcome
 from smart_core.profile_rich import (private_profile_message, member_since, referral_link, referral_share_url, send_native_profile)
+from smart_core.referral_links import resolve_referrer, new_referral_nonce
 from smart_core.service_details import (build_details, classic_details, send_native_details,
                                         parse_quantity_callback, stock_limit, service_token, stock_notice)
 from smart_core.text_utils import (
@@ -2787,7 +2788,8 @@ def _route_if_menu_or_command(message):
         return True
     if is_btn(message, 'referrals'):
         bot.clear_step_handler_by_chat_id(message.chat.id)
-        show_referral_panel(message.chat.id)
+        if private_profile_message(message):
+            show_referral_panel(message.chat.id)
         return True
     if is_btn(message, 'admin_panel_btn') and str(message.chat.id) == str(ADMIN_ID):
         bot.clear_step_handler_by_chat_id(message.chat.id)
@@ -5945,7 +5947,7 @@ def public_user_summary(uid="me"):
         "loyalty_points": loyalty_pts,
         "loyalty_value_egp": round(loyalty_pts * 0.25, 2),
         "referral_bonus_egp": float(PRICE_SETTINGS.get("referral_bonus", 5.0)),
-        "referral_link": f"https://t.me/{_get_bot_username_safe()}?start=ref_{uid_str}",
+        "referral_link": referral_link(_get_bot_username_safe(), uid_str, secret=BOT_TOKEN, nonce=u.get("referral_nonce")),
         "referrals_count": int(u.get("referrals_count", 0)),
         "custom_discount_percent": round(float(u.get("custom_discount_percent") or 0.0), 2),
         "orders_count": len(combined_orders),
@@ -20856,8 +20858,8 @@ def send_welcome(message):
         elif len(parts) > 1 and parts[1].startswith('ref_'):
             pending_next = 'home'
 
-        if len(parts) > 1 and parts[1].startswith('ref_'):
-            ref_uid = parts[1].replace('ref_', '', 1).strip()
+        if len(parts) > 1 and parts[1].startswith('ref_') and private_profile_message(message):
+            ref_uid = resolve_referrer(parts[1], BOT_TOKEN)
             if ref_uid.isdigit() and ref_uid != uid_str:
                 with DB_LOCK:
                     db = load_db()
@@ -20869,7 +20871,7 @@ def send_welcome(message):
                 ok, _ = process_pending_referral(user_id, from_verify_btn=False)
                 if not ok and load_db().get(uid_str, {}).get('pending_ref'):
                     needs_group_verify = True
-        elif user.get('pending_ref') and not user.get('referred_by'):
+        elif private_profile_message(message) and user.get('pending_ref') and not user.get('referred_by'):
             process_pending_referral(user_id, from_verify_btn=False)
 
         # شرط إجباري لبدء البوت والشراء: الاشتراك في الجروب المربوط
@@ -21414,69 +21416,159 @@ def handle_back_welcome(call):
     user = get_user(call.message.chat.id, call.from_user.username)
     send_welcome_card(call.message.chat.id, user.get('balance', 0.0), lang=user.get('lang', 'ar'))
 
-def show_referral_panel(chat_id):
-    """عرض رابط الدعوة وشروط احتساب مكافأة المحفظة بعد أول شراء ناجح."""
+def _current_invite_link(chat_id, user=None):
+    uid = str(chat_id)
+    if not uid.isdigit() or int(uid) <= 0:
+        return ""
+    if user is None:
+        with DB_LOCK:
+            user = load_db().get(uid)
+    if not isinstance(user, dict):
+        return ""
+    return referral_link(_get_bot_username_safe(), uid, secret=BOT_TOKEN, nonce=user.get("referral_nonce"))
+
+
+def _referral_panel_emoji(key, fallback):
+    eid = _profile_icon_id(key) if key in _PROFILE_REVIEWED_ICONS else _detail_ui_emoji_id(key)
+    return f'<tg-emoji emoji-id="{eid}">{safe_html(fallback)}</tg-emoji>' if eid else safe_html(fallback)
+
+
+def _referral_panel_markup(lang, link, group_url):
+    en = lang == "en"
+    mk = InlineKeyboardMarkup(row_width=2)
+    copy_label = "🔗 Copy link" if en else "🔗 نسخ الرابط"
+    try:
+        from telebot.types import CopyTextButton
+        if "copy_text" not in _INLINE_BTN_PARAMS:
+            raise TypeError("copy button not supported")
+        copy = mk_inline_btn(copy_label, animation_id=_profile_icon_id("copy"), style="primary",
+                             copy_text=CopyTextButton(text=link))
+    except (ImportError, TypeError):
+        copy = mk_inline_btn(copy_label, animation_id=_profile_icon_id("copy"), style="primary",
+                             callback_data="profile_copy_ref")
+    if link:
+        mk.row(copy, mk_inline_btn("✉️ Share link" if en else "✉️ مشاركة الرابط",
+                                  animation_id=_profile_icon_id("share"), style="primary",
+                                  url=referral_share_url(link, lang)))
+        mk.row(mk_inline_btn("🔄 Update invite link" if en else "🔄 تحديث رابط الدعوة",
+                            animation_id=_profile_icon_id("switch"), style="success", callback_data="ref_rotate"))
+    if group_url:
+        mk.row(mk_inline_btn("🌐 Required group" if en else "🌐 رابط الجروب المطلوب",
+                            animation_id=_detail_ui_emoji_id("website"), style="primary", url=group_url))
+    mk.row(mk_inline_btn("📊 Refresh stats" if en else "📊 تحديث الإحصائيات",
+                        animation_id=_detail_ui_emoji_id("stats"), style="primary", callback_data="ref_menu"),
+           mk_inline_btn("📦 Browse services" if en else "📦 تصفّح الخدمات",
+                         animation_id=_profile_icon_id("orders"), style="primary", callback_data="view_services"))
+    return mk
+
+
+def show_referral_panel(chat_id, *, rotated=False):
+    """Show the current personalized link and the original first-purchase terms."""
+    uid = str(chat_id)
+    if not uid.isdigit() or int(uid) <= 0:
+        return
     lang, _ = get_user_lang_curr(chat_id)
     user = get_user(chat_id)
     ref_count = int(user.get('referrals_count', 0))
     ref_earn = float(user.get('referral_earnings', 0.0))
     bonus = float(PRICE_SETTINGS.get('referral_bonus', 5.0))
-    bot_uname = _BOT_UNAME_CACHE.get("uname") or "TheSmartServices_bot"
-    ref_link = f"https://t.me/{bot_uname}?start=ref_{chat_id}"
-    req_grp_url = _get_required_group_url()
-    if lang == 'en':
+    link = _current_invite_link(chat_id, user)
+    group = _get_required_group_url()
+    gift = _referral_panel_emoji("referral", "🎁")
+    money = _referral_panel_emoji("price", "💰")
+    stats = _referral_panel_emoji("stock", "👥")
+    earn = _referral_panel_emoji("stock_price", "💵")
+    chain = _referral_panel_emoji("copy", "🔗")
+    shield = _referral_panel_emoji("shield", "🛡️")
+    done = _referral_panel_emoji("done", "✅")
+    if lang == "en":
         txt = (
-            f"🎁 **Referral Link & Rewards**\n"
-            f"━━━━━━━━━━━━━━━━━━━━━\n"
-            f"💰 **Wallet reward per completed referral:** `{bonus:g} EGP`\n"
-            f"👥 **Completed referrals:** `{ref_count}`\n"
-            f"💵 **Total Earnings:** `{ref_earn} EGP`\n\n"
-            f"🔗 **Your Referral Link (tap to copy):**\n`{ref_link}`\n\n"
-            f"📋 **How to qualify:**\n"
-            f"1. Your friend opens the bot using your referral link.\n"
-            f"2. They join the required group: {req_grp_url}\n"
-            f"3. They complete their first successful purchase.\n\n"
-            f"⚠️ Joining alone or topping up a wallet does not count. The wallet reward is earned only after the first successful purchase, once per referred friend."
+            f"{gift} <b>Refer &amp; earn</b>\n\n"
+            f"{money} Reward per completed referral: <code>{bonus:g} EGP</code>\n"
+            f"{stats} Completed referrals: <code>{ref_count}</code>\n"
+            f"{earn} Total earnings: <code>{ref_earn:g} EGP</code>\n\n"
+            f"{chain} <b>Your invite link</b>\n<code>{safe_html(link)}</code>\n\n"
+            f"{shield} <b>How to qualify</b>\n"
+            "1. Your friend opens the bot via your link.\n"
+            "2. They join the required group.\n"
+            "3. They complete their first successful purchase.\n\n"
+            "Joining or topping up alone does not count. Reward once per friend. "
+            "Updating the link keeps previously shared links valid."
         )
-        mk = InlineKeyboardMarkup(row_width=1).add(
-            InlineKeyboardButton("📢 Join Required Group", url=req_grp_url),
-            InlineKeyboardButton("🔄 Refresh Stats", callback_data="ref_menu"),
-            InlineKeyboardButton("🛍️ Browse Services", callback_data="view_services")
-        )
+        if rotated:
+            txt = f"{done} <b>New invite link generated.</b>\n\n" + txt
     else:
         txt = (
-            f"🎁 **ادعُ أصدقاءك واكسب مكافآت**\n"
-            f"━━━━━━━━━━━━━━━━━━━━━\n"
-            f"💰 **مكافأة كل دعوة مكتملة:** `{bonus:g} EGP` في محفظتك\n"
-            f"👥 **عدد الدعوات المكتملة:** `{ref_count}`\n"
-            f"💵 **إجمالي أرباح الدعوات:** `{ref_earn} EGP`\n\n"
-            f"🔗 **رابط الدعوة الخاص بك (اضغط للنسخ):**\n`{ref_link}`\n\n"
-            f"📋 **شروط قبول الدعوة:**\n"
-            f"1. صديقك يدخل البوت من خلال رابط دعوتك.\n"
-            f"2. ينضم إلى الجروب المطلوب: {req_grp_url}\n"
-            f"3. يُتم أول عملية شراء ناجحة.\n\n"
-            f"⚠️ دخول البوت أو الانضمام للجروب أو شحن الرصيد وحده لا يكفي. تُحتسب الدعوة وتُستحق مكافأة المحفظة بعد أول شراء ناجح لصديقك، مرة واحدة فقط."
+            f"{gift} <b>ادعُ أصدقاءك واكسب مكافآت</b>\n\n"
+            f"{money} مكافأة الدعوة المكتملة: <code>{bonus:g} EGP</code>\n"
+            f"{stats} الدعوات المكتملة: <code>{ref_count}</code>\n"
+            f"{earn} إجمالي أرباح الدعوات: <code>{ref_earn:g} EGP</code>\n\n"
+            f"{chain} <b>رابط دعوتك الخاص</b>\n<code>{safe_html(link)}</code>\n\n"
+            f"{shield} <b>شروط قبول الدعوة:</b>\n"
+            "1. صديقك يدخل البوت من رابط دعوتك.\n"
+            "2. ينضم للجروب المطلوب.\n"
+            "3. يتم أول عملية شراء ناجحة.\n\n"
+            "الانضمام أو شحن الرصيد وحده لا يكفي. المكافأة مرة واحدة لكل صديق. "
+            "الروابط اللي شاركتها قبل كده تفضل شغالة حتى بعد تحديث الرابط."
         )
-        mk = InlineKeyboardMarkup(row_width=1).add(
-            InlineKeyboardButton("📢 رابط الجروب المطلوب", url=req_grp_url),
-            InlineKeyboardButton("🔄 تحديث إحصائيات الدعوات", callback_data="ref_menu"),
-            InlineKeyboardButton("🛍️ تصفّح الخدمات", callback_data="view_services")
-        )
-    bot.send_message(chat_id, txt, reply_markup=mk, parse_mode="Markdown")
+        if rotated:
+            txt = f"{done} <b>تم إنشاء رابط دعوة جديد.</b>\n\n" + txt
+    bot.send_message(chat_id, txt, reply_markup=_referral_panel_markup(lang, link, group),
+                     parse_mode="HTML", disable_web_page_preview=True)
+
 
 @bot.message_handler(commands=['ref', 'invite'])
 def handle_ref_command(message):
-    show_referral_panel(message.chat.id)
+    if private_profile_message(message):
+        show_referral_panel(message.chat.id)
+
 
 @bot.callback_query_handler(func=lambda call: call.data == 'ref_menu')
 def handle_ref_menu_cb(call):
+    if private_telegram_actor(call) is None:
+        return
     try: bot.answer_callback_query(call.id)
     except: pass
     show_referral_panel(call.message.chat.id)
 
+
+@bot.callback_query_handler(func=lambda call: call.data == 'ref_rotate')
+def handle_ref_rotate_cb(call):
+    if private_telegram_actor(call) is None:
+        return
+    uid = str(call.message.chat.id)
+    lang, _ = get_user_lang_curr(call.message.chat.id)
+    bot_name = _get_bot_username_safe()
+    with DB_LOCK:
+        db = load_db()
+        user = db.get(uid)
+        if not isinstance(user, dict):
+            return bot.answer_callback_query(call.id)
+        now = time.time()
+        try:
+            recent = float(user.get("referral_rotated_at") or 0)
+        except (TypeError, ValueError):
+            recent = 0
+        if 0 <= now - recent < 1:
+            return bot.answer_callback_query(call.id, "Wait a second" if lang == "en" else "استنى ثانية")
+        current = referral_link(bot_name, uid, secret=BOT_TOKEN, nonce=user.get("referral_nonce"))
+        parts = current.partition("?start=")[2].split("_")
+        prior_nonce = parts[2] if len(parts) == 4 else ""
+        nonce = new_referral_nonce(prior_nonce)
+        user["referral_nonce"] = nonce
+        user["referral_rotated_at"] = now
+        save_db(db)
+        saved = load_db().get(uid) or {}
+        if saved.get("referral_nonce") != nonce:
+            return bot.answer_callback_query(call.id, "Try again" if lang == "en" else "حاول تاني", show_alert=True)
+    bot.answer_callback_query(call.id, "Link updated" if lang == "en" else "تم تحديث الرابط")
+    show_referral_panel(call.message.chat.id, rotated=True)
+
+
 @bot.message_handler(func=lambda msg: is_btn(msg, 'referrals'))
 def handle_referrals_msg(message):
-    show_referral_panel(message.chat.id)
+    if private_profile_message(message):
+        show_referral_panel(message.chat.id)
 
 # ==========================================
 # 6. نظام شحن وإيداع الرصيد
@@ -28291,7 +28383,7 @@ def handle_profile_copy_ref(call):
         return
     cid = call.message.chat.id
     lang, _ = get_user_lang_curr(cid)
-    link = referral_link(_get_bot_username_safe(), cid)
+    link = _current_invite_link(cid)
     bot.answer_callback_query(call.id)
     bot.send_message(cid, ("Copy your invite link:" if lang == "en" else "اضغط لنسخ رابط دعوتك:") +
                      f"\n<code>{safe_html(link)}</code>", parse_mode="HTML")
@@ -28378,7 +28470,7 @@ def basic_buttons(message):
             tier_val = "⭐ Pro"
         else:
             tier_val = "🌱 Starter"
-        ref_link_val = referral_link(_get_bot_username_safe(), uid_str)
+        ref_link_val = _current_invite_link(uid_str, user)
         ref_earned = finite_cent_amount(user.get("referral_earnings", 0), allow_zero=True)
         disp_curr = "USD" if user_curr == "USD" else "EGP"
         ref_earn_val = format_price(ref_earned, disp_curr) if ref_earned is not None else "—"
