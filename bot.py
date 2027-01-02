@@ -2436,8 +2436,9 @@ def _install_safe_emoji_wrappers(bot_instance):
                     ))
                     if not emoji_or_effect_err:
                         raise
-                    for bad_id in _extract_tg_emoji_ids(call_kwargs.get('caption') or (args[1] if len(args) > 1 and method_name == 'send_message' else '')):
-                        _INVALID_CUSTOM_EMOJIS_SAFE_ADD(bad_id)
+                    # A destination may lack custom-emoji permission even when
+                    # the sticker is valid in private chats. Only validation of
+                    # the sticker itself may invalidate it globally.
                     retry_args = list(args)
                     retry_kwargs = dict(call_kwargs)
                     retry_kwargs.pop('message_effect_id', None)
@@ -3296,20 +3297,31 @@ def update_balance(user_id, amount, op_type="balance_update", admin_actor="Syste
         _record_wallet_tx(uid_str, amt, cur_bal, new_bal, op_type=op_type, admin_actor=admin_actor, reason=reason)
     return True
 
-def try_deduct(user_id, amount, reason="Order purchase"):
+def try_deduct(user_id, amount, reason="Order purchase", *, loyalty_points=0):
     """يخصم المبلغ فقط لو الرصيد يكفي، كله داخل القفل. يرجع True/False."""
     amt = finite_cent_amount(amount)
-    if amt is None:
+    if amt is None or type(loyalty_points) is not int or loyalty_points < 0:
         return False
     with DB_LOCK:
         db = load_db()
         uid_str = str(user_id)
-        cur_bal = finite_cent_amount(db.get(uid_str, {}).get('balance', 0.0), allow_zero=True)
-        if uid_str not in db or cur_bal is None or cur_bal < amt:
+        user = db.get(uid_str)
+        if not isinstance(user, dict) or user.get('banned'):
             return False
+        cur_bal = finite_cent_amount(user.get('balance', 0.0), allow_zero=True)
+        if cur_bal is None or cur_bal < amt:
+            return False
+        if loyalty_points:
+            try:
+                available = int(user.get('loyalty_points') or 0)
+            except (ValueError, TypeError, OverflowError):
+                return False
+            if available < loyalty_points:
+                return False
+            user['loyalty_points'] = available - loyalty_points
         new_bal = max(0.0, round(cur_bal - amt, 2))
-        db[uid_str]['balance'] = new_bal
-        db[uid_str]['balance_updated_at'] = time.time()
+        user['balance'] = new_bal
+        user['balance_updated_at'] = time.time()
         save_db(db)
     _record_wallet_tx(uid_str, -amt, cur_bal, new_bal, op_type="purchase_deduct", admin_actor="System", reason=reason)
     return True
@@ -5986,8 +5998,14 @@ def public_coupon_api():
     if request.method == 'OPTIONS':
         return ('', 204)
     data = request.get_json(silent=True) or {}
-    code = (data.get('code') or '').strip().upper()
-    amount = float(data.get('amount') or 0.0)
+    if not _check_public_rate_limit("pub_coupon", _get_client_ip(), max_hits=30, window_sec=60):
+        return jsonify({"valid": False, "error": "rate_limited"}), 429
+    if not isinstance(data, dict):
+        return jsonify({"valid": False, "error": "invalid_payload"}), 400
+    code = str(data.get('code') or '').strip().upper()[:40]
+    amount = finite_cent_amount(data.get('amount', 0), allow_zero=True)
+    if amount is None:
+        return jsonify({"valid": False, "error": "invalid_amount"}), 400
     ok, disc, msg, pct = _validate_and_compute_coupon(code, amount, consume=False)
     if ok:
         return jsonify({"valid": True, "code": code, "discount": disc, "percent": pct, "message": msg})
@@ -6000,12 +6018,15 @@ def public_checkout_api():
         return ('', 204)
     if not _check_public_rate_limit("pub_checkout", _get_client_ip(), max_hits=15, window_sec=60):
         return jsonify({"success": False, "error": "rate_limited", "message": "محاولات كثيرة جداً، انتظر دقيقة."}), 429
-    data = request.get_json(silent=True) or {}
-    payment_method = (data.get('payment_method') or 'wallet').lower()
-    if payment_method == 'binance':
-        return jsonify({"success": False, "error": "disabled_gateway", "message": "تم إيقاف الدفع عبر Binance Pay، يرجى اختيار وسيلة أخرى."}), 400
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"success": False, "error": "invalid_payload"}), 400
+    raw_method = data.get('payment_method') or 'wallet'
+    payment_method = str(raw_method).strip().lower()
+    if payment_method not in ('wallet', 'paymob', 'vodafone', 'instapay'):
+        return jsonify({"success": False, "error": "disabled_gateway", "message": "وسيلة الدفع غير متاحة حالياً."}), 400
     items = data.get('items') or []
-    if not items or not isinstance(items, list):
+    if not items or not isinstance(items, list) or len(items) > 50 or any(not isinstance(it, dict) for it in items):
         return jsonify({"success": False, "error": "empty_cart", "message": "سلة الشراء فارغة"}), 400
 
     # حساب الإجمالي الفعلي من أسعار البوت الرسمية على السيرفر لمنع التلاعب بالأسعار من المتصفح
@@ -6020,6 +6041,14 @@ def public_checkout_api():
             telegram_id = str(_chk_sess["telegram_id"]).strip() if _chk_sess else ""
     else:
         telegram_id = str(data.get('telegram_id') or '').strip()
+    if telegram_id.isdigit():
+        with DB_LOCK:
+            if (load_db().get(telegram_id) or {}).get("banned"):
+                return jsonify({"success": False, "error": "account_blocked", "message": "الحساب موقوف عن الشراء. تواصل مع الدعم."}), 403
+    if payment_method == 'paymob' and not is_paymob_enabled():
+        return jsonify({"success": False, "error": "paymob_disabled", "message": "بوابة الدفع الإلكتروني غير متاحة حالياً."}), 400
+    if data.get('use_loyalty_points') and payment_method != 'wallet':
+        return jsonify({"success": False, "error": "loyalty_wallet_only", "message": "استخدم نقاط الولاء مع الدفع من رصيد المحفظة فقط."}), 400
     cust_disc_pct = _get_user_custom_discount(telegram_id) if telegram_id.isdigit() else 0.0
     catalog_services = get_available_services()
     srv_price_map = {}
@@ -6060,14 +6089,14 @@ def public_checkout_api():
         computed_total += unit_p * qty
         sanitized_items.append({"id": it_id, "name": srv_name_map.get(it_id, it.get('name', 'خدمة')), "quantity": qty, "price": unit_p})
 
-    total_amount = round(computed_total, 2)
-    if total_amount <= 0:
+    total_amount = finite_cent_amount(round(computed_total, 2))
+    if total_amount is None:
         return jsonify({"success": False, "error": "invalid_amount", "message": "قيمة الطلب غير صالحة"}), 400
     items = sanitized_items
-    coupon_code = (data.get('coupon_code') or '').strip().upper()[:40]
-    customer_name = (data.get('customer_name') or '').strip()[:120]
-    customer_contact = (data.get('customer_contact') or '').strip()[:120]
-    notes = (data.get('notes') or '').strip()[:600]
+    coupon_code = str(data.get('coupon_code') or '').strip().upper()[:40]
+    customer_name = str(data.get('customer_name') or '').strip()[:120]
+    customer_contact = str(data.get('customer_contact') or '').strip()[:120]
+    notes = str(data.get('notes') or '').strip()[:600]
     raw_governorate = str(data.get('governorate') or data.get('shipping_governorate') or '').strip()[:80]
     confirmed_gov = store_geo.resolve_confirmed_governorate(raw_governorate)
     confirmed_gov_ar = confirmed_gov['ar'] if confirmed_gov else ''
@@ -6077,7 +6106,8 @@ def public_checkout_api():
     # حساب الخصم المعتمد (كوبون + خصم الباقة التلقائي + نقاط الولاء على السيرفر)
     live_bundles = build_live_bundles(srv_catalog_for_bundles)
     bundle_disc, bundle_title = compute_bundle_discount(items, live_bundles)
-    _, coupon_disc, _, _ = _validate_and_compute_coupon(coupon_code, max(0.0, total_amount - bundle_disc), consume=True)
+    coupon_basis = max(0.0, total_amount - bundle_disc)
+    _, coupon_disc, _, _ = _validate_and_compute_coupon(coupon_code, coupon_basis, consume=False)
     loyalty_pts_used = 0
     loyalty_disc = 0.0
     if use_loyalty and telegram_id.isdigit():
@@ -6090,8 +6120,8 @@ def public_checkout_api():
     final_amount = max(0.0, round(total_amount - discount, 2))
     order_id = f"ORD-{int(time.time())}-{uuid.uuid4().hex[:16]}"
     items_desc = "\n".join([f"• {it.get('name', 'خدمة')} (x{it.get('quantity', 1)}) — {it.get('price', 0)} EGP" for it in items])
-    # حذف السلة المتروكة المرتبطة بالعميل فور إرسال الطلب
-    for _ck in (telegram_id, customer_contact):
+    # A submitted contact is not proof of ownership of another customer's cart.
+    for _ck in (telegram_id,) if telegram_id and telegram_id.isdigit() else ():
         if _ck and _ck in ABANDONED_CARTS:
             with DB_LOCK:
                 ABANDONED_CARTS.pop(_ck, None)
@@ -6146,7 +6176,13 @@ def public_checkout_api():
             "status": "awaiting_payment",
             "date": _format_egypt_time(time.time())[:19],
         }
-        save_web_order(order_id, order_record)
+        with DB_LOCK:
+            if coupon_disc > 0:
+                valid, current_disc, _, _ = _validate_and_compute_coupon(coupon_code, coupon_basis, consume=False)
+                if not valid or current_disc != coupon_disc:
+                    return jsonify({"success": False, "error": "coupon_changed", "message": "تغيرت صلاحية الخصم. أعد الطلب."}), 409
+                _validate_and_compute_coupon(coupon_code, coupon_basis, consume=True)
+            save_web_order(order_id, order_record)
         try:
             pm = create_paymob_payment(
                 order_id=order_id,
@@ -6216,6 +6252,9 @@ def public_checkout_api():
                 "items": items,
                 "discount_amount": discount,
                 "loyalty_pts_used": loyalty_pts_used,
+                "coupon_code": coupon_code if coupon_disc > 0 else "",
+                "coupon_basis": coupon_basis,
+                "coupon_discount": coupon_disc,
                 "final_amount": final_amount,
                 "notes": notes,
                 "ip": _get_client_ip(),
@@ -6257,13 +6296,12 @@ def public_checkout_api():
         })
     else:
         # الدفع عبر بوابات التحويل من الموقع: إشعار مفصّل للأدمن فقط + رسالة تحقق مختصرة جداً للعميل
-        sender_phone = str(data.get('sender_phone') or customer_contact or '').strip()
+        sender_phone = str(data.get('sender_phone') or customer_contact or '').strip()[:120]
         if not customer_name or not sender_phone:
             return jsonify({"success": False, "error": "missing_contact", "message": "يرجى كتابة الاسم ورقم الهاتف / الحساب المحوّل منه."}), 400
-        try:
-            reported_amt = round(float(data.get('transferred_amount') if data.get('transferred_amount') not in (None, '') else final_amount), 2)
-        except Exception:
-            reported_amt = final_amount
+        reported_amt = finite_cent_amount(data.get('transferred_amount') if data.get('transferred_amount') not in (None, '') else final_amount)
+        if reported_amt is None:
+            return jsonify({"success": False, "error": "invalid_amount"}), 400
 
         matched_sms_id, matched_sms_un = None, None
         try:
@@ -6300,7 +6338,13 @@ def public_checkout_api():
             "status": "pending_verification",
             "date": _format_egypt_time(time.time())[:19]
         }
-        save_web_order(order_id, order_record)
+        with DB_LOCK:
+            if coupon_disc > 0:
+                valid, current_disc, _, _ = _validate_and_compute_coupon(coupon_code, coupon_basis, consume=False)
+                if not valid or current_disc != coupon_disc:
+                    return jsonify({"success": False, "error": "coupon_changed", "message": "تغيرت صلاحية الخصم. أعد الطلب."}), 409
+                _validate_and_compute_coupon(coupon_code, coupon_basis, consume=True)
+            save_web_order(order_id, order_record)
         _request_live_bot_data_sync()
 
         try:
@@ -8273,6 +8317,48 @@ def _is_channel_chat(cid):
     except Exception:
         return False
 
+def _channel_offer_fallback(caption, icon, sid, name):
+    """Replace service sticker alt text with a meaningful service symbol."""
+    symbol = _service_visual_fallback(_service_icon_identity(sid, name))
+    if icon:
+        pattern = r'<tg-emoji[^>]*\bemoji-id=["\']' + re.escape(str(icon)) + r'["\'][^>]*>.*?</tg-emoji>'
+        caption = re.sub(pattern, safe_html(symbol), str(caption or ""), flags=re.DOTALL)
+    return _strip_tg_emoji_tags(caption)
+
+
+def _confirm_channel_offer_emoji(cid, sent, caption, parse_mode, btn_text, btn_url, sid, name, icon):
+    """Check Telegram's accepted entities. Keep real logos where authorized;
+    if a channel strips them, edit the same post with a semantic fallback.
+    Never send a second promotional message to work around restrictions.
+    """
+    if not icon or not sent or str(parse_mode or "").upper() != "HTML":
+        return
+    chat_type = getattr(getattr(sent, "chat", None), "type", None)
+    if chat_type and chat_type != "channel":
+        return
+    if not chat_type and not _is_channel_chat(cid):
+        return
+    has_caption = getattr(sent, "caption", None) is not None
+    entities = getattr(sent, "caption_entities" if has_caption else "entities", None) or []
+    if any(getattr(e, "type", None) == "custom_emoji" and
+           str(getattr(e, "custom_emoji_id", "") or "") == str(icon) for e in entities):
+        return
+    mid = getattr(sent, "message_id", None)
+    if mid is None:
+        return
+    fallback = _channel_offer_fallback(caption, icon, sid, name)
+    label = f"{_service_visual_fallback(_service_icon_identity(sid, name))} {_strip_leading_btn_emoji(btn_text)}"
+    markup = InlineKeyboardMarkup(row_width=1).add(InlineKeyboardButton(label, url=btn_url))
+    try:
+        if has_caption:
+            bot.edit_message_caption(chat_id=cid, message_id=mid, caption=fallback, parse_mode="HTML", reply_markup=markup)
+        else:
+            bot.edit_message_text(fallback, chat_id=cid, message_id=mid, parse_mode="HTML", reply_markup=markup)
+    except Exception as exc:
+        # Already published. Do not replay even if the edit cannot be made.
+        logger.warning("Channel offer emoji fallback could not be updated: %s", type(exc).__name__)
+
+
 def _build_channel_safe_markup(btn_text, btn_url, promo_id=None, sid=None, icon=None):
     """إنشاء أزرار متوافقة 100% مع القنوات (زر الشراء المباشر فقط)."""
     mk = InlineKeyboardMarkup(row_width=1)
@@ -8640,15 +8726,17 @@ def admin_api_promo_card():
 
     def _dispatch_promo_msg(cid, mk):
         if photo_bytes and is_video_data:
-            bot.send_video(cid, io.BytesIO(photo_bytes), caption=caption, parse_mode=parse_mode, reply_markup=mk)
+            sent = bot.send_video(cid, io.BytesIO(photo_bytes), caption=caption, parse_mode=parse_mode, reply_markup=mk)
         elif photo_bytes:
-            bot.send_photo(cid, io.BytesIO(photo_bytes), caption=caption, parse_mode=parse_mode, reply_markup=mk)
+            sent = bot.send_photo(cid, io.BytesIO(photo_bytes), caption=caption, parse_mode=parse_mode, reply_markup=mk)
         elif image_url and image_url.startswith('http') and is_video_url:
-            bot.send_video(cid, image_url, caption=caption, parse_mode=parse_mode, reply_markup=mk)
+            sent = bot.send_video(cid, image_url, caption=caption, parse_mode=parse_mode, reply_markup=mk)
         elif image_url and image_url.startswith('http'):
-            bot.send_photo(cid, image_url, caption=caption, parse_mode=parse_mode, reply_markup=mk)
+            sent = bot.send_photo(cid, image_url, caption=caption, parse_mode=parse_mode, reply_markup=mk)
         else:
-            bot.send_message(cid, caption, parse_mode=parse_mode, reply_markup=mk)
+            sent = bot.send_message(cid, caption, parse_mode=parse_mode, reply_markup=mk)
+        _confirm_channel_offer_emoji(cid, sent, caption, parse_mode, btn_text, btn_url,
+                                     sid, service_name, service_icon)
 
     def _send_promo():
         for cid, mk, mk_fallback in chat_targets:
@@ -8656,7 +8744,7 @@ def admin_api_promo_card():
                 _dispatch_promo_msg(cid, mk)
                 time.sleep(0.05)
             except Exception as e:
-                if 'switch_inline_query' in str(e).lower() or 'channel' in str(e).lower():
+                if 'switch_inline_query' in str(e).lower():
                     try:
                         _CHAT_TYPE_CACHE[str(cid)] = 'channel'
                         _dispatch_promo_msg(cid, mk_fallback)
@@ -9734,18 +9822,20 @@ def _post_offer_to_group(sid, s_name, old_price, new_price, disc_pct, service_ob
             mk = mk_channel if _is_channel_chat(target_ch) else mk_group
             try:
                 if photo_bytes:
-                    bot.send_photo(target_ch, io.BytesIO(photo_bytes), caption=cap, parse_mode="HTML", reply_markup=mk)
+                    sent = bot.send_photo(target_ch, io.BytesIO(photo_bytes), caption=cap, parse_mode="HTML", reply_markup=mk)
                 else:
-                    bot.send_message(target_ch, cap, parse_mode="HTML", reply_markup=mk)
+                    sent = bot.send_message(target_ch, cap, parse_mode="HTML", reply_markup=mk)
             except Exception as send_err:
-                if 'switch_inline_query' in str(send_err).lower() or 'channel' in str(send_err).lower():
+                if 'switch_inline_query' in str(send_err).lower():
                     _CHAT_TYPE_CACHE[str(target_ch)] = 'channel'
                     if photo_bytes:
-                        bot.send_photo(target_ch, io.BytesIO(photo_bytes), caption=cap, parse_mode="HTML", reply_markup=mk_channel)
+                        sent = bot.send_photo(target_ch, io.BytesIO(photo_bytes), caption=cap, parse_mode="HTML", reply_markup=mk_channel)
                     else:
-                        bot.send_message(target_ch, cap, parse_mode="HTML", reply_markup=mk_channel)
+                        sent = bot.send_message(target_ch, cap, parse_mode="HTML", reply_markup=mk_channel)
                 else:
                     raise send_err
+            _confirm_channel_offer_emoji(target_ch, sent, cap, "HTML", "🛒 اشتري الآن / Buy now",
+                                         btn_url, sid, s_name, group_icon)
         except Exception as e:
             print(f"Offer group post error ({target_ch}): {e}")
             notify_admin(f"⚠️ تعذر نشر العرض تلقائياً في `{target_ch}`: `{safe_md(str(e))}`")
@@ -19045,18 +19135,15 @@ def get_or_create_reseller(user_id):
         return dict(RESELLERS[uid_str])
 
 def _authenticate_reseller_request():
-    key = (
-        request.headers.get('X-API-Key')
-        or request.headers.get('x-api-key')
-        or request.headers.get('Authorization', '').replace('Bearer ', '').strip()
-        or request.args.get('api_key')
-        or ''
-    ).strip()
-    if not key:
+    auth = request.headers.get('Authorization', '').strip()
+    # API credentials must not travel in URLs (logs, history, referrers).
+    key = (request.headers.get('X-API-Key')
+           or (auth[7:].strip() if auth.lower().startswith('bearer ') else '')).strip()
+    if not key or len(key) > 256:
         return None
     with DB_LOCK:
         for uid, r in RESELLERS.items():
-            if r.get('active', True) and hmac.compare_digest(str(r.get('api_key', '')), key):
+            if r.get('active', True) and hmac.compare_digest(str(r.get('api_key', '')).encode('utf-8'), key.encode('utf-8')):
                 return dict(r)
     _record_sec_auth_failure("reseller_api", _get_client_ip(), max_fails=8, window_sec=300, block_sec=900, detail=request.path)
     return None
@@ -20073,7 +20160,7 @@ def handle_become_vendor_cb(call):
 
 @bot.callback_query_handler(func=lambda call: call.data == 'open_admin_hub')
 def handle_open_admin_hub_cb(call):
-    if str(call.message.chat.id) != str(ADMIN_ID):
+    if not _is_owner_telegram_action(call):
         try: bot.answer_callback_query(call.id, "⚠️ هذا الزر مخصص للأدمن فقط.", show_alert=True)
         except Exception: pass
         return
@@ -21132,16 +21219,24 @@ def handle_toggle_currency(call):
 @bot.message_handler(commands=['api', 'reseller'])
 @bot.message_handler(func=lambda msg: is_btn(msg, 'reseller_btn'))
 def handle_reseller_api_cmd(message):
+    chat = getattr(message, "chat", None)
+    actor = getattr(getattr(message, "from_user", None), "id", None)
+    if chat is None or getattr(chat, "type", None) != "private" or actor is None or str(actor) != str(chat.id):
+        return
     show_reseller_docs_panel(message.chat.id)
 
 @bot.callback_query_handler(func=lambda call: call.data == 'reseller_api_docs')
 def handle_reseller_api_cb(call):
+    if private_telegram_actor(call) is None:
+        return
     try: bot.answer_callback_query(call.id)
     except: pass
     show_reseller_docs_panel(call.message.chat.id)
 
 @bot.callback_query_handler(func=lambda call: call.data == 'regen_api_key')
 def handle_regen_api_key(call):
+    if private_telegram_actor(call) is None:
+        return
     uid_str = str(call.message.chat.id)
     get_or_create_reseller(uid_str)
     with DB_LOCK:
@@ -21337,6 +21432,23 @@ def _is_authorized_tg_admin(user_id=None, chat_id=None):
     if chat_id is not None and str(chat_id).strip() != admin_str:
         return False
     return True
+
+
+def _is_owner_telegram_action(obj, *, allow_alert_group=False):
+    """Authenticate the Telegram actor, not merely the destination chat."""
+    actor = getattr(getattr(obj, "from_user", None), "id", None)
+    msg = getattr(obj, "message", None) or obj
+    chat = getattr(msg, "chat", None)
+    owner = str(ADMIN_ID or "").strip()
+    if not owner or actor is None or str(actor) != owner or chat is None:
+        return False
+    chat_id = str(getattr(chat, "id", "") or "")
+    chat_type = getattr(chat, "type", None)
+    if chat_id == owner and chat_type == "private":
+        return True
+    alert = str(ADMIN_ALERT_CHAT_ID or "").strip()
+    return bool(allow_alert_group and alert and chat_id == alert
+                and chat_type in ("group", "supergroup"))
 
 
 def _is_sandbox_admin_actor(obj):
@@ -25088,7 +25200,7 @@ def handle_user_ai_text_or_receipt(message, user_id, expected_amt, expected_phon
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('claim_pay_'))
 def handle_admin_claim_pay(call):
-    if str(call.message.chat.id) != str(ADMIN_ID):
+    if not _is_owner_telegram_action(call):
         return
     raw_tail = call.data[len('claim_pay_'):]
     if '_' not in raw_tail:
@@ -25156,7 +25268,7 @@ def _can_admin_process_pending_req(req_id, req):
 @bot.callback_query_handler(func=lambda call: call.data.startswith('admin_edit_dep_'))
 def handle_admin_edit_deposit_amount(call):
     """السماح للأدمن بكتابة المبلغ الفعلي المستلم (مثلاً 310 أو 500) ثم شحن العميل بدون تكرار أو حظر كاذب."""
-    if str(call.message.chat.id) != str(ADMIN_ID) and str(call.message.chat.id) != str(ADMIN_ALERT_CHAT_ID):
+    if not _is_owner_telegram_action(call, allow_alert_group=True):
         return
     try: bot.answer_callback_query(call.id)
     except: pass
@@ -25177,14 +25289,18 @@ def handle_admin_edit_deposit_amount(call):
         if not can_proc:
             bot.send_message(call.message.chat.id, err_txt, parse_mode="Markdown")
             return
+    # Numeric edits are collected only in the owner's private conversation.
+    owner_chat = int(ADMIN_ID)
     bot.send_message(
-        call.message.chat.id,
+        owner_chat,
         f"✏️ أرسل الآن **المبلغ الفعلي المستلم بالجنيه** لطلب `{req_id}` (مثلاً: `310` أو `500`):\nأو أرسل `إلغاء` للرجوع.",
         parse_mode="Markdown"
     )
-    _set_next_step_only(call.message.chat.id, _process_admin_edit_deposit_amount, req_id)
+    _set_next_step_only(owner_chat, _process_admin_edit_deposit_amount, req_id)
 
 def _process_admin_edit_deposit_amount(message, req_id):
+    if not _is_owner_telegram_action(message):
+        return
     txt = (message.text or '').strip()
     if txt in ('إلغاء', 'الغاء', '/cancel'):
         bot.send_message(message.chat.id, "تم إلغاء تعديل المبلغ.")
@@ -25252,7 +25368,7 @@ def _process_admin_edit_deposit_amount(message, req_id):
 @bot.callback_query_handler(func=lambda call: call.data.startswith('admin_approve_') or call.data.startswith('admin_reject_'))
 def handle_admin_receipt_decision(call):
     """معالجة قبول أو رفض إيصال التحويل من الأدمن."""
-    if str(call.message.chat.id) != str(ADMIN_ID) and str(call.message.chat.id) != str(ADMIN_ALERT_CHAT_ID):
+    if not _is_owner_telegram_action(call, allow_alert_group=True):
         return
     try: bot.answer_callback_query(call.id)
     except: pass
@@ -25376,7 +25492,7 @@ def handle_admin_receipt_decision(call):
 @bot.callback_query_handler(func=lambda call: call.data.startswith('webord_aprv_') or call.data.startswith('webord_rej_'))
 def handle_web_order_admin_decision(call):
     """اعتماد أو رفض طلب الدفع الوارد من الموقع مباشرة من لوحة تيليجرام للأدمن."""
-    if str(call.message.chat.id) != str(ADMIN_ID) and str(call.message.chat.id) != str(ADMIN_ALERT_CHAT_ID):
+    if not _is_owner_telegram_action(call, allow_alert_group=True):
         return
     is_aprv = call.data.startswith('webord_aprv_')
     oid = call.data[len('webord_aprv_'):] if is_aprv else call.data[len('webord_rej_'):]
@@ -25386,6 +25502,10 @@ def handle_web_order_admin_decision(call):
         wo = WEB_ORDERS.get(oid) if isinstance(WEB_ORDERS, dict) else None
         if not wo:
             bot.send_message(call.message.chat.id, f"⚠️ لم يتم العثور على طلب الموقع `{oid}`.", parse_mode="Markdown")
+            return
+        # Old buttons cannot reopen or reverse previously processed orders.
+        if wo.get("status") != "pending_verification" or wo.get("payment_method") not in ("instapay", "vodafone", "paypal"):
+            bot.send_message(call.message.chat.id, "⚠️ هذا الطلب تمت معالجته أو لا يقبل الاعتماد اليدوي.")
             return
         new_st = "completed" if is_aprv else "cancelled"
         wo["status"] = new_st
@@ -25750,7 +25870,7 @@ def handle_set_wallet(message):
 def handle_payment_approval_rejection(call):
     try: bot.answer_callback_query(call.id)
     except: pass
-    if str(call.message.chat.id) not in (str(ADMIN_ID), str(ADMIN_ALERT_CHAT_ID)):
+    if not _is_owner_telegram_action(call, allow_alert_group=True):
         try: bot.answer_callback_query(call.id, "⚠️ غير مصرح لك.", show_alert=True)
         except: pass
         return
@@ -25954,7 +26074,7 @@ def cancel_withdraw_cb(call):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('wth_aprv_') or call.data.startswith('wth_rej_'))
 def handle_withdrawal_action(call):
-    if str(call.message.chat.id) != str(ADMIN_ID):
+    if not _is_owner_telegram_action(call):
         try: bot.answer_callback_query(call.id, "⚠️ غير مصرح لك.", show_alert=True)
         except: pass
         return
@@ -26382,7 +26502,7 @@ def execute_admin_customer_search(message, query_override=None):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('adm_') and call.data != 'adm_back')
 def admin_callbacks(call):
-    if str(call.message.chat.id) != str(ADMIN_ID):
+    if not _is_owner_telegram_action(call):
         try: bot.answer_callback_query(call.id, "⚠️ غير مصرح لك.", show_alert=True)
         except: pass
         return
@@ -27302,7 +27422,7 @@ def save_brand_reseller_discount(message):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('rsl_set_'))
 def handle_reseller_preset_callback(call):
-    if str(call.message.chat.id) != str(ADMIN_ID):
+    if not _is_owner_telegram_action(call):
         return
     try: bot.answer_callback_query(call.id)
     except Exception: pass
@@ -27413,7 +27533,7 @@ def save_customer_discount(message, target_uid):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('cdisc_'))
 def handle_customer_discount_callback(call):
-    if str(call.message.chat.id) != str(ADMIN_ID):
+    if not _is_owner_telegram_action(call):
         return
     try: bot.answer_callback_query(call.id)
     except Exception: pass
@@ -27518,7 +27638,7 @@ def show_admin_stickers_menu(chat_id, message_id=None):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('stk_'))
 def handle_sticker_callbacks(call):
-    if str(call.message.chat.id) != str(ADMIN_ID):
+    if not _is_owner_telegram_action(call):
         try: bot.answer_callback_query(call.id, "⚠️ غير مصرح لك.", show_alert=True)
         except: pass
         return
@@ -27569,7 +27689,7 @@ def admin_sticker_inspector(message):
 @bot.callback_query_handler(func=lambda call: call.data.startswith('offer_toggle_'))
 def handle_offer_toggle(call):
     """تفعيل أو إلغاء عرض خاص على خدمة محددة من لوحة الأدمن."""
-    if str(call.message.chat.id) != str(ADMIN_ID):
+    if not _is_owner_telegram_action(call):
         try: bot.answer_callback_query(call.id, "⚠️ غير مصرح لك.", show_alert=True)
         except: pass
         return
@@ -27600,7 +27720,7 @@ def handle_offer_toggle(call):
 def handle_adm_back(call):
     try: bot.answer_callback_query(call.id)
     except: pass
-    if str(call.message.chat.id) != str(ADMIN_ID): return
+    if not _is_owner_telegram_action(call): return
     try: bot.delete_message(call.message.chat.id, call.message.message_id)
     except: pass
     open_admin_panel(call.message.chat.id)
@@ -27609,7 +27729,7 @@ def handle_adm_back(call):
 def handle_set_margin(call):
     try: bot.answer_callback_query(call.id)
     except: pass
-    if str(call.message.chat.id) != str(ADMIN_ID): return
+    if not _is_owner_telegram_action(call): return
     val = call.data.replace('set_margin_', '', 1)
     if val == 'custom':
         msg = bot.send_message(call.message.chat.id, "✏️ **أدخل نسبة الربح المئوية الجديدة بالأرقام (مثلاً: 25):**", parse_mode="Markdown")
@@ -27638,7 +27758,7 @@ def save_custom_margin(message):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('price_edit_'))
 def price_edit_callback(call):
-    if str(call.message.chat.id) != str(ADMIN_ID): return
+    if not _is_owner_telegram_action(call): return
     try: bot.answer_callback_query(call.id)
     except: pass
     s_id = call.data.replace('price_edit_', '', 1)
@@ -29622,6 +29742,10 @@ def _format_customer_input_hint(fmt, lang='ar'):
     return "📝 أرسل **البيانات المطلوبة لتفعيل الخدمة** (مثل الإيميل أو اسم المستخدم):"
 
 def receive_order_customer_input(message):
+    chat = getattr(message, "chat", None)
+    actor = getattr(getattr(message, "from_user", None), "id", None)
+    if chat is None or getattr(chat, "type", None) != "private" or actor is None or str(actor) != str(chat.id):
+        return
     user_id = message.chat.id
     lang, _ = get_user_lang_curr(user_id)
     pending_order = user_order_input.pop(user_id, None)
@@ -29692,6 +29816,8 @@ def order_location_callback(call):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('buy_'))
 def process_purchase(call):
+    if private_telegram_actor(call) is None:
+        return
     lang, user_curr = get_user_lang_curr(call.message.chat.id)
     if PRICE_SETTINGS.get('maintenance') and str(call.message.chat.id) != str(ADMIN_ID):
         try: bot.answer_callback_query(call.id, "🔧 Store is under maintenance, please try again later." if lang == 'en' else "🔧 المتجر في وضع الصيانة المؤقتة حالياً، يرجى المحاولة لاحقاً.", show_alert=True)
@@ -30470,7 +30596,21 @@ def handle_web_wallet_confirm(call):
     tg_id = str(rec['telegram_id'])
     final_amount = float(rec['final_amount'])
     items = rec['items']
-    if not try_deduct(tg_id, final_amount):
+    loy_pts_used = int(rec.get("loyalty_pts_used") or 0)
+    # Recheck and spend the points and wallet balance in one locked save.
+    coupon_code = rec.get("coupon_code") or ""
+    with DB_LOCK:
+        if coupon_code:
+            eligible, current_discount, _, _ = _validate_and_compute_coupon(coupon_code, rec["coupon_basis"], consume=False)
+            if not eligible or current_discount != rec["coupon_discount"]:
+                try: bot.answer_callback_query(call.id, "⚠️ تغيرت صلاحية الخصم. أعد الطلب من الموقع.", show_alert=True)
+                except Exception: pass
+                return
+        debited = (try_deduct(tg_id, final_amount, loyalty_points=loy_pts_used)
+                   if loy_pts_used else try_deduct(tg_id, final_amount))
+        if debited and coupon_code:
+            _validate_and_compute_coupon(coupon_code, rec["coupon_basis"], consume=True)
+    if not debited:
         try: bot.answer_callback_query(call.id, "⚠️ رصيدك الحالي غير كافٍ لإتمام الطلب.", show_alert=True)
         except: pass
         try:
@@ -30482,12 +30622,6 @@ def handle_web_wallet_confirm(call):
     with DB_LOCK:
         user_info = get_user(tg_id)
         remaining_bal = round(float(user_info.get('balance', 0.0) or 0.0), 2)
-        loy_pts_used = int(rec.get("loyalty_pts_used") or 0)
-        if loy_pts_used > 0:
-            db_l = load_db()
-            if tg_id in db_l:
-                db_l[tg_id]["loyalty_points"] = max(0, int(db_l[tg_id].get("loyalty_points") or 0) - loy_pts_used)
-                save_db(db_l)
         if tg_id not in USER_ORDERS:
             USER_ORDERS[tg_id] = []
         USER_ORDERS[tg_id].append({
